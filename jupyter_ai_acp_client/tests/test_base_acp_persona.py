@@ -141,6 +141,8 @@ class TestProcessMessageAttachments:
         persona = _make_persona()
         persona.get_client.return_value = client
         persona._notebook_guidance_sent = False  # simulate a fresh session
+        # Use the real guidance text; on the mock persona it would be a MagicMock.
+        persona.NOTEBOOK_EDITING_GUIDANCE = BaseAcpPersona.NOTEBOOK_EDITING_GUIDANCE
         msg = _make_message("@bot add a cell")
 
         await BaseAcpPersona.process_message(persona, msg)
@@ -184,6 +186,56 @@ class TestProcessMessageAttachments:
         assert client.prompt_and_reply.call_args.kwargs["prompt"] == "/compact"
         assert persona._notebook_guidance_sent is False
         assert persona._pending_session_recovery_context is True
+
+    async def test_context_deferred_past_slash_command_reaches_next_message(self):
+        """
+        Context held back for a slash command is injected into the next regular
+        message, and only once.
+        """
+        client = _make_client()
+        persona = _make_persona()
+        persona.get_client.return_value = client
+        persona._notebook_guidance_sent = False
+        persona._pending_session_recovery_context = True
+        # Use the real guidance text and history builder, not MagicMock stand-ins.
+        persona.NOTEBOOK_EDITING_GUIDANCE = BaseAcpPersona.NOTEBOOK_EDITING_GUIDANCE
+        persona._MAX_HISTORY_MESSAGES = BaseAcpPersona._MAX_HISTORY_MESSAGES
+        persona._build_history_context = (
+            lambda **kw: BaseAcpPersona._build_history_context(persona, **kw)
+        )
+        persona.chat.get_messages.return_value = [
+            _make_chat_message("msg-1", "earlier question", "user-1"),
+            _make_chat_message("msg-2", "/compact", "user-1"),
+            _make_chat_message("msg-3", "add a cell", "user-1"),
+        ]
+
+        slash_msg = _make_message("/compact")
+        slash_msg.id = "msg-2"
+        await BaseAcpPersona.process_message(persona, slash_msg)
+
+        regular_msg = _make_message("add a cell")
+        regular_msg.id = "msg-3"
+        await BaseAcpPersona.process_message(persona, regular_msg)
+
+        prompts = [c.kwargs["prompt"] for c in client.prompt_and_reply.call_args_list]
+        assert prompts[0] == "/compact"
+
+        # The next regular message carries both the history and the guidance.
+        # History is added last, so it comes first in the prompt.
+        assert prompts[1].startswith("The previous ACP session")
+        assert "earlier question" in prompts[1]
+        assert BaseAcpPersona.NOTEBOOK_EDITING_GUIDANCE in prompts[1]
+        assert prompts[1].endswith(
+            "Current user message:\n"
+            + BaseAcpPersona.NOTEBOOK_EDITING_GUIDANCE
+            + "\n\nadd a cell"
+        )
+        assert persona._notebook_guidance_sent is True
+        assert persona._pending_session_recovery_context is False
+
+        # A third message is sent as-is: nothing is injected twice.
+        await BaseAcpPersona.process_message(persona, _make_message("thanks"))
+        assert client.prompt_and_reply.call_args.kwargs["prompt"] == "thanks"
 
     async def test_single_attachment(self):
         """A single known attachment ID resolves to a dict."""
