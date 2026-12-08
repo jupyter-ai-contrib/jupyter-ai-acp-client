@@ -4,6 +4,7 @@ Tests for the Pi ACP persona and its `pi-acp` client.
 
 import asyncio
 import logging
+import subprocess
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -19,7 +20,10 @@ from jupyter_ai_persona_manager import PersonaRequirementsUnmet
 
 # `pi.py` checks for `pi-acp` and `pi` at import time. Satisfy the check so
 # that the tests run without the binaries.
-with patch("shutil.which", return_value="/usr/bin/pi"):
+with patch("shutil.which", return_value="/usr/bin/pi"), patch(
+    "subprocess.run",
+    return_value=MagicMock(returncode=0, stdout="1.8.0\n", stderr=""),
+):
     from jupyter_ai_acp_client.acp_personas.pi import PiAcpPersona, _check_pi
 from jupyter_ai_acp_client.base_acp_persona import BaseAcpPersona
 from jupyter_ai_acp_client.default_acp_client import JaiAcpClient
@@ -60,6 +64,20 @@ def _chunk(text: str) -> AgentMessageChunk:
     )
 
 
+def _version_result(stdout: str = "1.8.0\n", returncode: int = 0, stderr: str = ""):
+    return MagicMock(stdout=stdout, returncode=returncode, stderr=stderr)
+
+
+def _check_pi_with(result=None, side_effect=None) -> None:
+    """
+    Run `_check_pi()` with both binaries on the `PATH` and a `pi --version` result.
+    """
+    with patch("shutil.which", return_value="/usr/bin/pi"), patch(
+        "subprocess.run", return_value=result, side_effect=side_effect
+    ):
+        _check_pi()
+
+
 class TestCheckPi:
     def test_adapter_not_installed(self):
         which = lambda name: None if name == "pi-acp" else "/usr/bin/pi"
@@ -75,9 +93,30 @@ class TestCheckPi:
             ):
                 _check_pi()
 
-    def test_both_installed(self):
-        with patch("shutil.which", return_value="/usr/bin/pi"):
-            _check_pi()
+    @pytest.mark.parametrize("stdout", ["1.0.0\n", "1.8.0\n", "v2.0.0\n", "10.2.3\n"])
+    def test_supported_version(self, stdout):
+        _check_pi_with(_version_result(stdout))
+
+    @pytest.mark.parametrize("stdout", ["0.99.2\n", "0.81.0\n"])
+    def test_old_version(self, stdout):
+        with pytest.raises(PersonaRequirementsUnmet, match=">=1.0.0"):
+            _check_pi_with(_version_result(stdout))
+
+    def test_version_on_stderr(self):
+        _check_pi_with(_version_result(stdout="", stderr="1.8.0\n"))
+
+    def test_no_version_in_output(self):
+        with pytest.raises(PersonaRequirementsUnmet, match="Could not extract"):
+            _check_pi_with(_version_result("pi\n"))
+
+    def test_non_zero_exit_code(self):
+        with pytest.raises(PersonaRequirementsUnmet, match="exit code 1"):
+            _check_pi_with(_version_result("", returncode=1, stderr="boom"))
+
+    def test_timeout(self):
+        timeout = subprocess.TimeoutExpired(cmd="pi", timeout=5)
+        with pytest.raises(PersonaRequirementsUnmet, match="timed out"):
+            _check_pi_with(side_effect=timeout)
 
 
 class TestPiPersona:

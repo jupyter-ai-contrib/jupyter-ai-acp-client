@@ -1,5 +1,7 @@
 import os
+import re
 import shutil
+import subprocess
 from typing import ClassVar
 
 from acp.exceptions import RequestError
@@ -15,10 +17,13 @@ from ..pi_client import PiAcpClient
 # model available, i.e. no provider is configured.
 _AUTH_REQUIRED = -32000
 
+_MIN_PI_VERSION = (1, 0, 0)
+
 
 def _check_pi() -> None:
     """
-    Raise `PersonaRequirementsUnmet` if Pi or its ACP adapter is missing.
+    Raise `PersonaRequirementsUnmet` if Pi or its ACP adapter is missing, or if
+    Pi is too old. `pi-acp` has no option that gives its version.
     """
     if shutil.which("pi-acp") is None:
         raise PersonaRequirementsUnmet(
@@ -31,6 +36,48 @@ def _check_pi() -> None:
             "This persona requires the Pi coding agent."
             " Install it via `npm install -g @earendil-works/pi-coding-agent`"
             " then restart."
+        )
+
+    try:
+        result = subprocess.run(
+            ["pi", "--version"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            stdin=subprocess.DEVNULL,
+        )
+    except subprocess.TimeoutExpired:
+        raise PersonaRequirementsUnmet(
+            "pi --version command timed out."
+            " Please ensure pi is properly installed."
+        )
+    except FileNotFoundError:
+        raise PersonaRequirementsUnmet(
+            "pi command not found. Please ensure pi is properly installed."
+        )
+
+    if result.returncode != 0:
+        error_msg = (
+            f"pi --version returned non-zero exit code {result.returncode}."
+            " Please ensure pi is properly installed."
+        )
+        stderr = result.stderr.strip()
+        if stderr:
+            error_msg += f"\nStderr output: {stderr}"
+        raise PersonaRequirementsUnmet(error_msg)
+
+    output = result.stdout.strip() or result.stderr.strip()
+    version_match = re.search(r"(\d+)\.(\d+)\.(\d+)", output)
+    if not version_match:
+        raise PersonaRequirementsUnmet(
+            f"Could not extract version number from pi --version output. Got: {output}"
+        )
+
+    if tuple(int(part) for part in version_match.groups()) < _MIN_PI_VERSION:
+        raise PersonaRequirementsUnmet(
+            f"Pi version {version_match.group(0)} is installed,"
+            " but version >=1.0.0 is required. Update it via"
+            " `npm install -g @earendil-works/pi-coding-agent` then restart."
         )
 
 

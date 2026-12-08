@@ -76,7 +76,7 @@ Currently, this package provides 9 personas:
   - requires `goose` CLI (>= 1.8.0, < 2), installed via https://github.com/block/goose
   - auth via `goose configure`
 - `@Pi`
-  - requires the `pi` CLI and its ACP adapter `pi-acp`, installed via `npm install -g @earendil-works/pi-coding-agent pi-acp`
+  - requires the `pi` CLI (>= 1.0.0) and its ACP adapter `pi-acp` (>= 0.0.29), installed via `npm install -g @earendil-works/pi-coding-agent pi-acp`
   - auth via `/login` in `pi`, or a provider API key such as `ANTHROPIC_API_KEY`
   - `pi-acp` does not pass MCP servers to Pi: run `pi mcp add jupyter -- jupyter-server-mcp-proxy` to give Pi the Jupyter notebook tools
 
@@ -100,7 +100,7 @@ Currently, this package provides 9 personas:
 - `codex-acp` (enables `@Codex`)
 - `copilot` CLI with ACP support (enables `@Copilot`)
 - `goose` v1.8.0+ (enables `@Goose`)
-- `pi` CLI and `pi-acp` (enables `@Pi`)
+- `pi` v1.0.0+ and `pi-acp` v0.0.29+ (enables `@Pi`)
 
 ## Install
 
