@@ -26,7 +26,7 @@ it.
 
 **Match the installed SDK, not the SDK repo.** `acp.Agent` method signatures
 differ between the pinned `agent-client-protocol` version (see the main
-`pyproject.toml`, currently 0.11) and the SDK's `main` branch examples, and
+`pyproject.toml`, currently 0.12) and the SDK's `main` branch examples, and
 across pinned versions too — e.g. `prompt` is `(self, prompt, session_id, ...)`
 in 0.9 but `(self, session_id, prompt, ...)` in 0.11, and `session/set_model`
 was removed entirely in 0.11 (models are `category: "model"` config options
