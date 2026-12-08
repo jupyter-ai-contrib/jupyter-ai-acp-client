@@ -54,7 +54,7 @@ class ClaudeAcpPersona(BaseAcpPersona):
         )
 ```
 
-Currently, this package provides 8 personas:
+Currently, this package provides 9 personas:
 
 - `@Claude`
   - requires `claude-agent-acp`, installed via `npm install -g @agentclientprotocol/claude-agent-acp`
@@ -75,6 +75,10 @@ Currently, this package provides 8 personas:
 - `@Goose`
   - requires `goose` CLI (>= 1.8.0, < 2), installed via https://github.com/block/goose
   - auth via `goose configure`
+- `@Pi`
+  - requires the `pi` CLI and its ACP adapter `pi-acp`, installed via `npm install -g @earendil-works/pi-coding-agent pi-acp`
+  - auth via `/login` in `pi`, or a provider API key such as `ANTHROPIC_API_KEY`
+  - `pi-acp` does not pass MCP servers to Pi: run `pi mcp add jupyter -- jupyter-server-mcp-proxy` to give Pi the Jupyter notebook tools
 
 ## Dependencies
 
@@ -96,6 +100,7 @@ Currently, this package provides 8 personas:
 - `codex-acp` (enables `@Codex`)
 - `copilot` CLI with ACP support (enables `@Copilot`)
 - `goose` v1.8.0+ (enables `@Goose`)
+- `pi` CLI and `pi-acp` (enables `@Pi`)
 
 ## Install
 
