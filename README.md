@@ -62,7 +62,7 @@ Currently, this package provides 8 personas:
 - `@Kilo`
   - requires `kilo` CLI (>= 7.0.0), installed via https://kilo.ai/docs/getting-started
 - `@Kiro`
-  - requires `kiro-cli` (>= 1.25.0, < 2), installed via https://kiro.dev
+  - requires `kiro-cli` (>= 1.25.0, < 3), installed via https://kiro.dev
 - `@Mistral-Vibe`
   - requires `vibe-acp`, installed via `uv tool install mistral-vibe` or `pip install mistral-vibe`
 - `@OpenCode`
@@ -81,8 +81,9 @@ Currently, this package provides 8 personas:
 **Required**:
 
 - JupyterLab >= 4.0.0
-- `jupyter-ai-persona-manager>=0.0.5`
-- `jupyter-chat-components>=0.6.0`
+- `jupyter-ai-persona-manager>=0.2.2a0`
+- `jupyterlab-chat>=0.25.0`
+- `jupyter-chat-components>=0.7.0,<0.8.0`
 - `agent_client_protocol`
 
 **Optional**
