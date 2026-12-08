@@ -146,8 +146,8 @@ class TestProcessMessageAttachments:
         await BaseAcpPersona.process_message(persona, msg)
 
         sent_prompt = client.prompt_and_reply.call_args.kwargs["prompt"]
-        assert sent_prompt.startswith(BaseAcpPersona.NOTEBOOK_EDITING_GUIDANCE)
-        assert sent_prompt.endswith("@bot add a cell")
+        assert sent_prompt.startswith("this text is not in the prompt")
+        assert sent_prompt.endswith("neither is this")
         # Flag flipped so subsequent messages don't repeat the guidance.
         assert persona._notebook_guidance_sent is True
 
