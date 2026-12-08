@@ -45,7 +45,7 @@ _ENVS = {
 }
 
 
-@nox.session(python="3.10")
+@nox.session(python="3.11")
 @nox.parametrize("env", list(_ENVS))
 def e2e(session: nox.Session, env: str) -> None:
     """Run the ui-tests suite against one transport."""
