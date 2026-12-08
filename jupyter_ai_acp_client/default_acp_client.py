@@ -745,10 +745,12 @@ class JaiAcpClient(Client):
                 session_id,
                 exc_info=True,
             )
+        self._permission_manager.cancel_all_pending(session_id)
         self._tool_call_manager.cleanup(session_id)
         self._personas_by_session.pop(session_id, None)
         self._prompt_locks_by_session.pop(session_id, None)
         self._loading_sessions.pop(session_id, None)
+        self._cancel_requested.pop(session_id, None)
 
     async def ext_method(self, method: str, params: dict) -> dict:
         raise RequestError.method_not_found(method)

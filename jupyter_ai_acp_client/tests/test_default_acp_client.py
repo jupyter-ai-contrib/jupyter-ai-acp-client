@@ -466,3 +466,20 @@ class TestLateSessionUpdate:
 
         persona.set_status.assert_not_called()
         persona.chat.add_message.assert_called_once()
+
+
+class TestEndSession:
+    """
+    end_session releases the state that the client keeps for the session.
+    """
+
+    async def test_pending_permissions_and_cancel_state_are_released(self):
+        client, _, _ = _make_client_and_persona()
+        client._terminal_manager = AsyncMock()
+        client._loading_sessions = {}
+        client._cancel_requested[SESSION_ID] = True
+
+        await client.end_session(SESSION_ID)
+
+        client._permission_manager.cancel_all_pending.assert_called_once_with(SESSION_ID)
+        assert SESSION_ID not in client._cancel_requested
