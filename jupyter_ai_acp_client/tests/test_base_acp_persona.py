@@ -141,6 +141,8 @@ class TestProcessMessageAttachments:
         persona = _make_persona()
         persona.get_client.return_value = client
         persona._notebook_guidance_sent = False  # simulate a fresh session
+        # Use the real guidance text; on the mock persona it would be a MagicMock.
+        persona.NOTEBOOK_EDITING_GUIDANCE = BaseAcpPersona.NOTEBOOK_EDITING_GUIDANCE
         msg = _make_message("@bot add a cell")
 
         await BaseAcpPersona.process_message(persona, msg)
