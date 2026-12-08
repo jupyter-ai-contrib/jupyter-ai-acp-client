@@ -65,6 +65,19 @@ from .permission_manager import PermissionManager
 
 import traceback as tb_mod
 
+# Shown in the chat when a turn ends before the agent completes its answer.
+STOP_REASON_NOTICES: dict[str, str] = {
+    "max_tokens": (
+        "*The response stopped because it reached the maximum number of tokens.*"
+    ),
+    "max_turn_requests": (
+        "*The response stopped because the agent reached the maximum number "
+        "of model requests in one turn.*"
+    ),
+    "refusal": "*The agent refused to continue with this request.*",
+}
+
+
 class JaiAcpClient(Client):
     """
     The default ACP client. The client should be stored as a class attribute on each
@@ -341,6 +354,10 @@ class JaiAcpClient(Client):
                             msg,
                             trigger_actions=[find_mentions],
                         )
+
+                notice = STOP_REASON_NOTICES.get(response.stop_reason)
+                if notice:
+                    persona.send_message(notice)
 
                 persona.log.info(f"prompt_and_reply: completed for session {session_id}")
                 return response

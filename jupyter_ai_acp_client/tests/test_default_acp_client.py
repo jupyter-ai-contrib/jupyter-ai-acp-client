@@ -24,7 +24,7 @@ from jupyterlab_chat.models import FileAttachment, NotebookAttachment
 from jupyter_ai_persona_manager.persona_events import PersonaSessionState
 
 from jupyter_ai_acp_client.base_acp_persona import BaseAcpPersona
-from jupyter_ai_acp_client.default_acp_client import JaiAcpClient
+from jupyter_ai_acp_client.default_acp_client import STOP_REASON_NOTICES, JaiAcpClient
 from jupyter_ai_acp_client.tool_call_manager import ToolCallManager
 
 
@@ -307,6 +307,30 @@ class TestUsageStorage:
         await client.prompt_and_reply(session_id=SESSION_ID, prompt="hello")
 
         assert persona.acp_session_usage is None
+
+
+class TestStopReasonNotice:
+    """
+    A turn that ends before the agent completes its answer tells the user why.
+    """
+
+    @pytest.mark.parametrize("stop_reason", ["max_tokens", "max_turn_requests", "refusal"])
+    async def test_incomplete_turn_sends_a_notice(self, stop_reason):
+        client, conn, persona = _make_client_and_persona()
+        conn.prompt.return_value = MagicMock(stop_reason=stop_reason, usage=None)
+
+        await client.prompt_and_reply(session_id=SESSION_ID, prompt="hello")
+
+        persona.send_message.assert_called_once_with(STOP_REASON_NOTICES[stop_reason])
+
+    @pytest.mark.parametrize("stop_reason", ["end_turn", "cancelled"])
+    async def test_complete_or_cancelled_turn_sends_no_notice(self, stop_reason):
+        client, conn, persona = _make_client_and_persona()
+        conn.prompt.return_value = MagicMock(stop_reason=stop_reason, usage=None)
+
+        await client.prompt_and_reply(session_id=SESSION_ID, prompt="hello")
+
+        persona.send_message.assert_not_called()
 
 
 class TestExtNotification:
