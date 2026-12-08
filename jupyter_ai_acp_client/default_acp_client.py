@@ -753,7 +753,11 @@ class JaiAcpClient(Client):
         raise RequestError.method_not_found(method)
 
     async def ext_notification(self, method: str, params: dict) -> None:
-        raise RequestError.method_not_found(method)
+        """
+        Ignore extension notifications this client does not know. ACP asks
+        implementations to ignore them, and an error here only logs a traceback.
+        """
+        log.debug("Ignoring unknown ACP extension notification '%s'.", method)
 
     async def stop_streaming(self, session_id: str) -> None:
         """Cancel an in-progress prompt for the given session."""

@@ -22,7 +22,6 @@ import logging
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from acp.exceptions import RequestError
 from acp.schema import LoadSessionResponse, NewSessionResponse
 from jupyter_ai_persona_manager.persona_events import PersonaSessionState
 
@@ -44,6 +43,7 @@ from jupyter_ai_acp_client.kiro_client import (
     KiroModels,
 )
 from jupyter_ai_acp_client.base_acp_persona import BaseAcpPersona
+from jupyter_ai_acp_client.default_acp_client import JaiAcpClient
 from jupyter_ai_persona_manager import PersonaNotAuthenticated
 
 _ALL_KIRO_MODELS = [
@@ -400,11 +400,10 @@ class TestKiroClientCommands:
     async def test_unknown_ext_notification_delegates_to_super(self):
         client, _ = _kiro_client()
 
-        with pytest.raises(RequestError) as exc_info:
+        with patch.object(JaiAcpClient, "ext_notification", AsyncMock()) as generic:
             await client.ext_notification("other.vendor/thing", {"sessionId": SESSION_ID})
 
-        # Falls through to the generic handler -> JSON-RPC method-not-found.
-        assert exc_info.value.code == -32601
+        generic.assert_awaited_once_with("other.vendor/thing", {"sessionId": SESSION_ID})
 
 
 # ---------------------------------------------------------------------------

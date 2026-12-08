@@ -312,15 +312,17 @@ class TestUsageStorage:
 class TestExtNotification:
     """The generic client is agent-agnostic: every ext notification (including
     vendor `kiro.dev/*` methods, now handled only by KiroAcpClient) is unknown
-    to it and rejected as JSON-RPC method-not-found."""
+    to it. Unknown notifications are ignored, unknown requests are rejected as
+    JSON-RPC method-not-found."""
 
-    async def test_ext_notification_raises_method_not_found(self):
-        client, _, _ = _make_client_and_persona()
+    async def test_unknown_ext_notification_is_ignored(self):
+        client, _, persona = _make_client_and_persona()
 
         for method in ("kiro.dev/metadata", "kiro.dev/commands/available", "other.vendor/thing"):
-            with pytest.raises(RequestError) as exc_info:
-                await client.ext_notification(method, {"sessionId": SESSION_ID})
-            assert exc_info.value.code == -32601, method
+            await client.ext_notification(method, {"sessionId": SESSION_ID})
+
+        persona.report_usage.assert_not_called()
+        persona.report_slash_commands.assert_not_called()
 
     async def test_ext_method_raises_method_not_found(self):
         client, _, _ = _make_client_and_persona()
