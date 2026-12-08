@@ -593,12 +593,16 @@ class BaseAcpPersona(BasePersona):
         session_id = await self.get_session_id()
         prompt = message.body.strip()
 
+        # Agents only recognize a slash command at the start of the prompt, so
+        # the injected context waits for the next regular message.
+        is_slash_command = prompt.startswith("/")
+
         # Inject notebook guidance once per session.
-        if not self._notebook_guidance_sent:
+        if not is_slash_command and not self._notebook_guidance_sent:
             self._notebook_guidance_sent = True
             prompt = self.NOTEBOOK_EDITING_GUIDANCE + "\n\n" + prompt
 
-        if self._pending_session_recovery_context:
+        if not is_slash_command and self._pending_session_recovery_context:
             self._pending_session_recovery_context = False
             history = self._build_history_context(exclude_id=message.id)
             if history:
