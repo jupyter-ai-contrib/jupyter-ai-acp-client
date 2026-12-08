@@ -58,6 +58,7 @@ from jupyterlab_chat.models import Message
 from jupyterlab_chat.utils import find_mentions
 from asyncio.subprocess import Process
 
+from . import __version__
 from .terminal_manager import TerminalManager
 from .tool_call_manager import ToolCallManager
 from .tool_call_renderer import ensure_serializable, extract_diffs, extract_diffs_from_raw_input
@@ -125,7 +126,7 @@ class JaiAcpClient(Client):
                 fs=FileSystemCapabilities(read_text_file=True, write_text_file=True),
                 terminal=True,
             ),
-            client_info=Implementation(name="Jupyter AI", title="Jupyter AI ACP Client", version="0.1.0"),
+            client_info=Implementation(name="Jupyter AI", title="Jupyter AI ACP Client", version=__version__),
         )
         return conn, init_response
 
