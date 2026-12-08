@@ -168,6 +168,23 @@ class TestProcessMessageAttachments:
             root_dir="/home/user/notebooks",
         )
 
+    async def test_slash_command_is_sent_unchanged(self):
+        """
+        A slash command stays at the start of the prompt. The guidance and the
+        recovery history wait for the next regular message.
+        """
+        client = _make_client()
+        persona = _make_persona()
+        persona.get_client.return_value = client
+        persona._notebook_guidance_sent = False
+        persona._pending_session_recovery_context = True
+
+        await BaseAcpPersona.process_message(persona, _make_message("/compact"))
+
+        assert client.prompt_and_reply.call_args.kwargs["prompt"] == "/compact"
+        assert persona._notebook_guidance_sent is False
+        assert persona._pending_session_recovery_context is True
+
     async def test_single_attachment(self):
         """A single known attachment ID resolves to a dict."""
         client = _make_client()
