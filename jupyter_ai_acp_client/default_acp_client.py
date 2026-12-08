@@ -58,6 +58,7 @@ from jupyterlab_chat.models import Message
 from jupyterlab_chat.utils import find_mentions
 from asyncio.subprocess import Process
 
+from . import __version__
 from .terminal_manager import TerminalManager
 from .tool_call_manager import ToolCallManager
 from .tool_call_renderer import ensure_serializable, extract_diffs, extract_diffs_from_raw_input
@@ -125,7 +126,7 @@ class JaiAcpClient(Client):
                 fs=FileSystemCapabilities(read_text_file=True, write_text_file=True),
                 terminal=True,
             ),
-            client_info=Implementation(name="Jupyter AI", title="Jupyter AI ACP Client", version="0.1.0"),
+            client_info=Implementation(name="Jupyter AI", title="Jupyter AI ACP Client", version=__version__),
         )
         return conn, init_response
 
@@ -744,10 +745,12 @@ class JaiAcpClient(Client):
                 session_id,
                 exc_info=True,
             )
+        self._permission_manager.cancel_all_pending(session_id)
         self._tool_call_manager.cleanup(session_id)
         self._personas_by_session.pop(session_id, None)
         self._prompt_locks_by_session.pop(session_id, None)
         self._loading_sessions.pop(session_id, None)
+        self._cancel_requested.pop(session_id, None)
 
     async def ext_method(self, method: str, params: dict) -> dict:
         raise RequestError.method_not_found(method)
