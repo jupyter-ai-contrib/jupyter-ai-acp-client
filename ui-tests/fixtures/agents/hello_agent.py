@@ -13,6 +13,9 @@ back several personas that each answer distinctly — useful for asserting that 
 message routed to the *right* persona (see persona-control.spec.ts). Passing the
 reply on the `executable` is the same pattern usage_agent.py uses for `--mode`.
 
+An optional `--stop-reason` flag sets the stop reason of every turn (default
+"end_turn"), so a persona can end its turns early (see stop-reason.spec.ts).
+
 Based on the SDK's `examples/echo_agent.py`, trimmed to a fixed reply. The method
 signatures here match the installed `agent-client-protocol` (see the pin in
 jupyter-ai-acp-client's pyproject), which differs from the SDK's `main` examples —
@@ -35,13 +38,17 @@ from acp import (
 from acp.interfaces import Client
 
 DEFAULT_REPLY = "hello"
+DEFAULT_STOP_REASON = "end_turn"
 
 
 class HelloAgent(Agent):
     _conn: Client
 
-    def __init__(self, reply: str = DEFAULT_REPLY) -> None:
+    def __init__(
+        self, reply: str = DEFAULT_REPLY, stop_reason: str = DEFAULT_STOP_REASON
+    ) -> None:
         self._reply = reply
+        self._stop_reason = stop_reason
 
     def on_connect(self, conn: Client) -> None:
         self._conn = conn
@@ -66,7 +73,7 @@ class HelloAgent(Agent):
             session_id=session_id,
             update=update_agent_message(text_block(self._reply)),
         )
-        return PromptResponse(stop_reason="end_turn")
+        return PromptResponse(stop_reason=self._stop_reason)
 
 
 def main() -> None:
@@ -76,8 +83,14 @@ def main() -> None:
         default=DEFAULT_REPLY,
         help="The text the agent replies with to every prompt.",
     )
+    parser.add_argument(
+        "--stop-reason",
+        default=DEFAULT_STOP_REASON,
+        choices=["end_turn", "max_tokens", "max_turn_requests", "refusal"],
+        help="The stop reason the agent ends every turn with.",
+    )
     args = parser.parse_args()
-    asyncio.run(run_agent(HelloAgent(args.reply)))
+    asyncio.run(run_agent(HelloAgent(args.reply, args.stop_reason)))
 
 
 if __name__ == "__main__":
