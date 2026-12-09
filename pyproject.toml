@@ -1,8 +1,8 @@
 [build-system]
 requires = [
-    "hatchling>=1.5.0",
-    "hatch-nodejs-version>=0.3.2",
-    "jupyter-builder>=1.2.0,<2",
+    "hatchling>=1.27",
+    "hatch-nodejs-version>=0.4",
+    "jupyter-builder>=1.3.0,<2",
 ]
 build-backend = "hatchling.build"
 
@@ -26,9 +26,9 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
-    "jupyter_server>=2.4.0,<3",
-    "jupyter_ai_persona_manager>=0.2.2a0",
-    "jupyterlab_chat>=0.25.0",
+    "jupyter_server>=2.15,<3",
+    "jupyter_ai_persona_manager>=0.4.0,<0.5.0",
+    "jupyterlab_chat>=0.26.0",
     "jupyter-chat-components>=0.7.0,<0.8.0",
     "agent_client_protocol>=0.12.1,<0.13.0",
     "pydantic>=2,<3",
@@ -38,7 +38,7 @@ dynamic = ["version", "description", "authors", "urls", "keywords"]
 [project.optional-dependencies]
 dev = [
     "jupyterlab>=4.6.0,<5",
-    "jupyter-builder>=1.2.0,<2",
+    "jupyter-builder>=1.3.0,<2",
 ]
 test = [
     "coverage",
