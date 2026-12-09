@@ -691,6 +691,16 @@ class TestKiroPersonaModelConfig:
         assert model.current is None
         assert model.options == []
 
+    def test_hidden_model_picker_ignores_kiro_models(self):
+        persona = _kiro_persona()
+        persona.hidden_config_options = ["model"]
+        persona.set_kiro_models(KiroModels.model_validate(MODELS))
+
+        model, _ = persona._build_awareness_config()
+
+        assert model.current is None
+        assert model.options == []
+
 
 class TestKiroPersonaUpdateModel:
     async def test_update_model_routes_to_set_session_model(self):

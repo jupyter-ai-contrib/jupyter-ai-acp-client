@@ -33,3 +33,6 @@ os.environ["JUPYTER_AI_ACP_CLIENT_E2E_TESTING_ONLY"] = "1"
 os.environ["JAI_TEST_AGENTS_DIR"] = str(
     Path(__file__).parent.resolve() / "fixtures" / "agents"
 )
+
+# Used by tests/hidden-config-options.spec.ts.
+c.HiddenOptionsTestPersona.hidden_config_options = ["effort_level"]

@@ -22,6 +22,7 @@ from jupyter_ai_persona_manager import (
     BasePersona,
     ModelConfiguration,
     ModelOption,
+    ModelSpec,
     PersonaAuthSpec,
     PersonaNotAuthenticated,
     SettingConfiguration,
@@ -29,6 +30,7 @@ from jupyter_ai_persona_manager import (
 )
 from jupyter_ai_persona_manager import Usage as AwarenessUsage
 from jupyterlab_chat.models import FileAttachment, Message, NotebookAttachment
+from traitlets import List, Unicode
 
 from .default_acp_client import JaiAcpClient
 from .telemetry import auto_emit_event, emit_event
@@ -74,6 +76,16 @@ class BaseAcpPersona(BasePersona):
         "with generic file-write/edit tools — direct writes are blocked to "
         "prevent notebook corruption."
     )
+
+    hidden_config_options = List(
+        Unicode(),
+        default_value=[],
+        help="""
+        ACP session options to hide from the chat input toolbar. Each entry is an
+        option ID (for example, "effort") or a category ("model", "mode",
+        "thought_level", or "model_config"). This does not set or lock values.
+        """,
+    ).tag(config=True)
 
     _before_subprocess_future: ClassVar[Task[None] | None] = None
     """
@@ -301,12 +313,14 @@ class BaseAcpPersona(BasePersona):
         # recreation (e.g. a server restart that creates a fresh ACP session).
         # A model selection needs no special handling here: models are ordinary
         # config options now, so they ride the config-option reapply loop below.
+        # Choices for options hidden since then are not reapplied.
         stored_mode_id = self._get_stored_mode_choice()
         advertised_mode_ids = {m.id for m in self._acp_modes}
         if (
             stored_mode_id
             and stored_mode_id != self._acp_current_mode_id
             and stored_mode_id in advertised_mode_ids
+            and not self._is_mode_hidden()
         ):
             try:
                 await client.set_session_mode(stored_mode_id, response.session_id)
@@ -324,7 +338,11 @@ class BaseAcpPersona(BasePersona):
         advertised_options = {opt.id: opt for opt in self._acp_config_options}
         for config_id, value in stored_config.items():
             option = advertised_options.get(config_id)
-            if option is None or option.current_value == value:
+            if (
+                option is None
+                or option.current_value == value
+                or self._is_config_option_hidden(option)
+            ):
                 continue
             try:
                 await client.set_config_option(config_id, value, response.session_id)
@@ -860,6 +878,48 @@ class BaseAcpPersona(BasePersona):
                 return opt
         return None
 
+    def _is_config_option_hidden(self, opt: AcpConfigOption) -> bool:
+        """
+        Whether `hidden_config_options` hides this config option, by its ID or
+        by its category.
+        """
+        return (
+            opt.id in self.hidden_config_options
+            or opt.category in self.hidden_config_options
+        )
+
+    def _is_model_hidden(self) -> bool:
+        """
+        Whether the model picker is hidden. Without a model config option,
+        "model" hides models that an agent exposes in another way.
+        """
+        model_opt = self._model_config_option()
+        if model_opt is None:
+            return _MODEL_CATEGORY in self.hidden_config_options
+        return self._is_config_option_hidden(model_opt)
+
+    def _is_mode_hidden(self) -> bool:
+        """
+        Whether the mode selector is hidden. Without a mode config option,
+        "mode" hides the dedicated `session/set_mode` state.
+        """
+        mode_opt = self._mode_config_option()
+        if mode_opt is None:
+            return _MODE_CATEGORY in self.hidden_config_options
+        return self._is_config_option_hidden(mode_opt)
+
+    def _is_setting_hidden(self, setting_id: str) -> bool:
+        """
+        Whether `hidden_config_options` hides the awareness setting with this ID.
+        An ID that the agent does not expose matches by ID only.
+        """
+        if setting_id == MODE_CONTROL_ID:
+            return self._is_mode_hidden()
+        for opt in self._acp_config_options:
+            if opt.id == setting_id:
+                return self._is_config_option_hidden(opt)
+        return setting_id in self.hidden_config_options
+
     def _build_awareness_config(
         self,
     ) -> tuple[ModelConfiguration, list[SettingConfiguration]]:
@@ -882,12 +942,14 @@ class BaseAcpPersona(BasePersona):
         is not also shown as a general setting; any *additional* same-category
         options are (ACP resolves such ties by array order — earliest wins the
         prominent slot).
+
+        Options hidden by `hidden_config_options` are left out.
         """
         model_opt = self._model_config_option()
         mode_opt = self._mode_config_option()
 
         model = ModelConfiguration()
-        if model_opt is not None:
+        if model_opt is not None and not self._is_model_hidden():
             model.current = model_opt.current_value
             model.options = [
                 ModelOption(id=c.value, name=c.name, description=c.description)
@@ -899,7 +961,8 @@ class BaseAcpPersona(BasePersona):
 
         # Mode is surfaced as a general setting with a stable pseudo-ID. Prefer a
         # mode config option; fall back to the dedicated set_mode state.
-        if mode_opt is not None:
+        mode_hidden = self._is_mode_hidden()
+        if mode_opt is not None and not mode_hidden:
             general_settings.append(
                 SettingConfiguration(
                     id=MODE_CONTROL_ID,
@@ -914,7 +977,7 @@ class BaseAcpPersona(BasePersona):
                     ],
                 )
             )
-        elif self._acp_modes:
+        elif self._acp_modes and not mode_hidden:
             general_settings.append(
                 SettingConfiguration(
                     id=MODE_CONTROL_ID,
@@ -930,7 +993,11 @@ class BaseAcpPersona(BasePersona):
         for opt in self._acp_config_options:
             # The option consumed as the model picker / mode selector is not also
             # shown as a general setting.
-            if opt is model_opt or opt is mode_opt:
+            if (
+                opt is model_opt
+                or opt is mode_opt
+                or self._is_config_option_hidden(opt)
+            ):
                 continue
             setting = self._config_option_to_setting(opt)
             if opt.category == _MODEL_CONFIG_CATEGORY:
@@ -951,6 +1018,11 @@ class BaseAcpPersona(BasePersona):
         model, settings = self._build_awareness_config()
         self.report_model_configuration(model)
         self.report_settings_configuration(settings)
+        self.log.debug(
+            "ACP config options of '%s': %s.",
+            self.__class__.__name__,
+            ", ".join(f"{o.id} ({o.category})" for o in self._acp_config_options),
+        )
 
     def _sync_awareness_usage(self) -> None:
         """
@@ -1033,6 +1105,34 @@ class BaseAcpPersona(BasePersona):
                 await self.set_acp_config_option(
                     setting_id, self._coerce_config_value(setting_id, value)
                 )
+
+    async def apply_model_spec(self, spec: ModelSpec) -> None:
+        """
+        Drop the changes to hidden options from a user's model spec, then apply
+        the rest. `BasePersona` records the spec as the current state, so the
+        state must not get a change that was ignored.
+        """
+        model_id = None if self._is_model_hidden() else spec.id
+        settings = self._without_hidden_changes(spec.settings)
+        await super().apply_model_spec(
+            spec.model_copy(update={"id": model_id, "settings": settings})
+        )
+
+    async def apply_settings_spec(self, spec: dict[str, str | None]) -> None:
+        """
+        Drop the changes to hidden options from a user's settings spec, then
+        apply the rest.
+        """
+        await super().apply_settings_spec(self._without_hidden_changes(spec))
+
+    def _without_hidden_changes(
+        self, changes: dict[str, str | None]
+    ) -> dict[str, str | None]:
+        """
+        Return the user's changes without the changes to hidden options. A stale
+        toolbar sends its last selection of a hidden control with each message.
+        """
+        return {k: v for k, v in changes.items() if not self._is_setting_hidden(k)}
 
     @property
     def acp_context_usage(self) -> UsageUpdate | None:

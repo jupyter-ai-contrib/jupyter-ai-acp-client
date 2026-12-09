@@ -120,6 +120,52 @@ To remove the extension, execute:
 pip uninstall jupyter_ai_acp_client
 ```
 
+## Configuration
+
+### Hide options from the chat input toolbar
+
+ACP agents expose session options, such as the model, the mode, or the effort
+level, and the chat input toolbar shows a control for each one. To hide some of
+these controls, set `hidden_config_options` in your Jupyter server
+configuration, for example, in `jupyter_server_config.py`:
+
+```python
+# Hide the mode and the effort level for all ACP personas.
+c.BaseAcpPersona.hidden_config_options = ["mode", "thought_level"]
+
+# Claude: also hide the "fast" option. extend() keeps the entries above;
+# an assignment replaces them.
+c.ClaudeAcpPersona.hidden_config_options.extend(["fast"])
+```
+
+Each entry is an option ID or an option category:
+
+- An option ID, for example, `effort`, matches one option. IDs are specific to
+  each agent, so set them on a persona class.
+- A category matches all options in that category, for all agents: `model`,
+  `mode`, `thought_level`, or `model_config`. `mode` and `model` also hide the
+  modes and models that an agent exposes without a config option, such as ACP
+  session modes and the Kiro model list.
+
+To find the IDs and the categories of the options of an agent, start the server
+with `--debug`, start a chat with the persona, and look for the
+`ACP config options of '<persona class>'` lines in the server log.
+
+Hiding an option does not set or lock its value. The agent keeps its current
+value and can change it, for example, Claude Code when it enters plan mode. The
+server ignores changes to a hidden option that come with chat messages, and it
+does not apply again a value that a user selected before you hid the option.
+Requests to the `/api/ai/message` endpoint do not use this setting. This
+setting is not a security control. To limit what an agent can do, use the
+settings of the agent, for example, the
+[Claude Code managed settings](https://code.claude.com/docs/en/managed-settings).
+
+The persona classes are `ClaudeAcpPersona`, `CodexAcpPersona`,
+`CopilotAcpPersona`, `GooseAcpPersona`, `KiloAcpPersona`, `KiroAcpPersona`,
+`MistralVibeAcpPersona`, `OpenCodeAcpPersona`, and `PiAcpPersona`. A custom
+persona that extends `BaseAcpPersona` accepts the same setting under its own
+class name.
+
 ## Troubleshoot
 
 If you are seeing the frontend extension, but it is not working, check
