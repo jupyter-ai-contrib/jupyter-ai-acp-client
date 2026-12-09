@@ -14,7 +14,8 @@ don't need a real CLI or network — we write a small Python script that impleme
 it.
 
 - Fake agents live in [`fixtures/agents/`](./fixtures/agents/). `hello_agent.py`
-  replies `"hello"` to every prompt (~40 lines); `echo_config_agent.py`
+  replies `"hello"` to every prompt (~40 lines), with an optional
+  `--stop-reason` flag to end its turns early; `echo_config_agent.py`
   advertises config options and echoes its current config as YAML;
   `usage_agent.py` reports usage via ACP's two channels, selected by a `--mode`
   CLI flag (see "Testing usage" below). Base new ones on these (and on the SDK's
