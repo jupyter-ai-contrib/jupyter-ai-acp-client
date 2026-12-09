@@ -5,10 +5,10 @@ import logging
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from jupyter_ai_persona_manager import PersonaNotAuthenticated
 from jupyterlab_chat.models import Message
 
 from jupyter_ai_acp_client.base_acp_persona import BaseAcpPersona
-from jupyter_ai_persona_manager import PersonaNotAuthenticated
 
 
 def _make_chat_message(
@@ -44,7 +44,6 @@ def _make_persona(attachments_map: dict | None = None):
     persona.parent.root_dir = "/home/user/notebooks"
 
     return persona
-
 
 
 def _make_client():
@@ -86,7 +85,9 @@ def _make_session_init_persona(
         sessions[persona.id] = existing_session_id
     persona._get_existing_sessions = MagicMock(return_value=sessions)
     persona._load_session = AsyncMock()
-    persona._create_session = AsyncMock(return_value=MagicMock(session_id="new-session"))
+    persona._create_session = AsyncMock(
+        return_value=MagicMock(session_id="new-session")
+    )
 
     if error:
         persona._load_session.side_effect = error
@@ -200,8 +201,8 @@ class TestProcessMessageAttachments:
         # Use the real guidance text and history builder, not MagicMock stand-ins.
         persona.NOTEBOOK_EDITING_GUIDANCE = BaseAcpPersona.NOTEBOOK_EDITING_GUIDANCE
         persona._MAX_HISTORY_MESSAGES = BaseAcpPersona._MAX_HISTORY_MESSAGES
-        persona._build_history_context = (
-            lambda **kw: BaseAcpPersona._build_history_context(persona, **kw)
+        persona._build_history_context = lambda **kw: (
+            BaseAcpPersona._build_history_context(persona, **kw)
         )
         persona.chat.get_messages.return_value = [
             _make_chat_message("msg-1", "earlier question", "user-1"),
@@ -412,8 +413,8 @@ class TestLoadSessionRecovery:
         persona.chat.get_users.return_value = {}
         persona.get_client.return_value = client
         # Delegate to the real method so history is built from ychat
-        persona._build_history_context = (
-            lambda **kw: BaseAcpPersona._build_history_context(persona, **kw)
+        persona._build_history_context = lambda **kw: (
+            BaseAcpPersona._build_history_context(persona, **kw)
         )
         msg = _make_message("@bot follow up")
 
@@ -445,8 +446,6 @@ class TestLoadSessionRecovery:
         # The oldest messages are trimmed, most recent are kept
         assert f"message {cap + 9}" in result
         assert "message 0" not in result
-
-
 
 
 class TestResumeAfterAuth:
@@ -488,14 +487,12 @@ class TestResumeAfterAuth:
             _make_chat_message("msg-3", "@Kiro hello again", "user-1"),
         ]
         persona.chat.get_users.return_value = {}
-        persona._build_history_context = (
-            lambda **kw: BaseAcpPersona._build_history_context(persona, **kw)
+        persona._build_history_context = lambda **kw: (
+            BaseAcpPersona._build_history_context(persona, **kw)
         )
         # Let _resume_after_auth run for real (not mocked)
-        persona._resume_after_auth = (
-            lambda client, session_id: BaseAcpPersona._resume_after_auth(
-                persona, client, session_id
-            )
+        persona._resume_after_auth = lambda client, session_id: (
+            BaseAcpPersona._resume_after_auth(persona, client, session_id)
         )
 
         # This message triggers process_message after auth passes
@@ -625,6 +622,7 @@ def _make_lazy_persona(persona_cls=None, subprocess_impl=None):
     """
 
     if persona_cls is None:
+
         class _LazyTestPersona(BaseAcpPersona):
             # Shadow the read-only BasePersona properties so the test can inject
             # them without running the real constructor.
@@ -923,9 +921,6 @@ class TestFunnelEvents:
         assert ("acp_login", "failure") in calls
         assert ("acp_login", "success") not in calls
         assert ("acp_success", "success") not in calls
-
-
-
 
 
 class TestUnauthenticated:

@@ -4,9 +4,8 @@ import shutil
 import subprocess
 
 from jupyter_ai_persona_manager import PersonaDefaults, PersonaRequirementsUnmet
-from jupyterlab_chat.models import Message
+
 from ..base_acp_persona import BaseAcpPersona
-from acp.exceptions import RequestError
 
 # Raise `PersonaRequirementsUnmet` if `kilo` not installed
 if shutil.which("kilo") is None:
@@ -18,10 +17,7 @@ if shutil.which("kilo") is None:
 # Raise `PersonaRequirementsUnmet` if `kilo<7.0.0`
 try:
     result = subprocess.run(
-        ["kilo", "acp", "--version"],
-        capture_output=True,
-        text=True,
-        timeout=5
+        ["kilo", "acp", "--version"], capture_output=True, text=True, timeout=5
     )
 
     # Check for non-zero exit code
@@ -37,7 +33,7 @@ try:
         raise PersonaRequirementsUnmet(error_msg)
 
     # Extract semver from stdout using regex
-    version_match = re.search(r'(\d+\.\d+\.\d+)', result.stdout)
+    version_match = re.search(r"(\d+\.\d+\.\d+)", result.stdout)
     if not version_match:
         raise PersonaRequirementsUnmet(
             "Could not extract version number from kilo --version output."
@@ -45,7 +41,7 @@ try:
         )
 
     version_str = version_match.group(1)
-    version_parts = [int(x) for x in version_str.split('.')]
+    version_parts = [int(x) for x in version_str.split(".")]
 
     # Check if version >= 7.0.0
     required_version = (7, 0, 0)
@@ -65,9 +61,9 @@ except subprocess.TimeoutExpired:
 except FileNotFoundError:
     # This shouldn't happen since we checked with shutil.which, but handle it anyway
     raise PersonaRequirementsUnmet(
-        "kilo command not found."
-        " Please ensure kilo is properly installed."
+        "kilo command not found. Please ensure kilo is properly installed."
     )
+
 
 class KiloAcpPersona(BaseAcpPersona):
     def __init__(self, *args, **kwargs):
@@ -76,23 +72,25 @@ class KiloAcpPersona(BaseAcpPersona):
 
     @property
     def defaults(self) -> PersonaDefaults:
-        avatar_path = str(os.path.abspath(
-            os.path.join(os.path.dirname(__file__), "..", "static", "kilo.svg")
-        ))
+        avatar_path = str(
+            os.path.abspath(
+                os.path.join(os.path.dirname(__file__), "..", "static", "kilo.svg")
+            )
+        )
 
         return PersonaDefaults(
             name="Kilo",
             description="Kilo in Jupyter AI!",
             avatar_path=avatar_path,
-            system_prompt="unused"
+            system_prompt="unused",
         )
-    
+
     async def before_agent_subprocess(self) -> None:
-        # The Kilo ACP agent server will start successfully even if it is not configured properly 
+        # The Kilo ACP agent server will start successfully even if it is not configured properly
         return None
 
     async def is_authed(self) -> bool:
-        # Be optimistic and assume the user is authenticated. 
-        # If they are not, the `process_message()` method will raise an error which we can catch to 
+        # Be optimistic and assume the user is authenticated.
+        # If they are not, the `process_message()` method will raise an error which we can catch to
         # trigger the auth flow.
         return True

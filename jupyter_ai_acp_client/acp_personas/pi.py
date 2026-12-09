@@ -48,8 +48,7 @@ def _check_pi() -> None:
         )
     except subprocess.TimeoutExpired:
         raise PersonaRequirementsUnmet(
-            "pi --version command timed out."
-            " Please ensure pi is properly installed."
+            "pi --version command timed out. Please ensure pi is properly installed."
         )
     except FileNotFoundError:
         raise PersonaRequirementsUnmet(

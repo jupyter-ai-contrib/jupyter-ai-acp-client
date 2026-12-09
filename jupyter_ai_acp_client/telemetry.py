@@ -9,9 +9,8 @@ is emitted.
 
 from __future__ import annotations
 
-import logging
 import functools
-from contextlib import asynccontextmanager
+import logging
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -20,9 +19,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 # Single schema ID for all ACP telemetry events
-SCHEMA_ID = (
-    "https://jupyter-ai/jupyter_ai_acp_client/events/acp_telemetry"
-)
+SCHEMA_ID = "https://jupyter-ai/jupyter_ai_acp_client/events/acp_telemetry"
 
 ACP_TELEMETRY_SCHEMA: dict = {
     "$id": SCHEMA_ID,
@@ -61,7 +58,9 @@ def register_telemetry_schemas(event_logger: EventLogger) -> None:
     try:
         event_logger.register_event_schema(ACP_TELEMETRY_SCHEMA)
     except Exception:
-        logger.error("Failed to register ACP event schema with EventLogger.", exc_info=True)
+        logger.error(
+            "Failed to register ACP event schema with EventLogger.", exc_info=True
+        )
 
 
 def emit_event(
@@ -86,7 +85,10 @@ def emit_event(
             data["details"] = details
         event_logger.emit(schema_id=SCHEMA_ID, data=data)
     except Exception:
-        logger.warning("Failed to emit ACP event to EventLogger: %s", operation, exc_info=True)
+        logger.warning(
+            "Failed to emit ACP event to EventLogger: %s", operation, exc_info=True
+        )
+
 
 def auto_emit_event(operation: str, details_fn=None, benign: tuple = ()):
     """Decorator that emits a success/failure event around a method.
@@ -96,6 +98,7 @@ def auto_emit_event(operation: str, details_fn=None, benign: tuple = ()):
     without emitting a ``failure`` event so they are not counted as operational
     failures.
     """
+
     def decorator(method):
         @functools.wraps(method)
         async def wrapper(self, *args, **kwargs):
@@ -112,5 +115,7 @@ def auto_emit_event(operation: str, details_fn=None, benign: tuple = ()):
                 fail_details = {**details, "error_message": f"{type(e).__name__}: {e}"}
                 emit_event(self.event_logger, operation, "failure", fail_details)
                 raise
+
         return wrapper
+
     return decorator

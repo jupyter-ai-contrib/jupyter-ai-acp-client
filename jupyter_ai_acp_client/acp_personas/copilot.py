@@ -46,9 +46,7 @@ class CopilotAcpPersona(BaseAcpPersona):
     def defaults(self) -> PersonaDefaults:
         avatar_path = str(
             os.path.abspath(
-                os.path.join(
-                    os.path.dirname(__file__), "..", "static", "copilot.svg"
-                )
+                os.path.join(os.path.dirname(__file__), "..", "static", "copilot.svg")
             )
         )
 

@@ -56,7 +56,9 @@ def _mode_config_option(current: str) -> SessionConfigOptionSelect:
         type="select",
         category="mode",
         currentValue=current,
-        options=[SessionConfigSelectOption(value=v, name=v.title()) for v in MODE_VALUES],
+        options=[
+            SessionConfigSelectOption(value=v, name=v.title()) for v in MODE_VALUES
+        ],
     )
 
 

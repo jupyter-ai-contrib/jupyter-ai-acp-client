@@ -28,23 +28,26 @@ from jupyter_ai_persona_manager.persona_events import PersonaSessionState
 # `kiro.py` runs a `kiro-cli` install/version guard at import time, which raises
 # where kiro-cli isn't installed (e.g. CI). Satisfy the guard with mocks so the
 # persona can be imported and unit-tested without the binary present.
-with patch("shutil.which", return_value="/usr/bin/kiro-cli"), patch(
-    "subprocess.run",
-    return_value=MagicMock(returncode=0, stdout="kiro-cli 2.12.3", stderr=""),
+with (
+    patch("shutil.which", return_value="/usr/bin/kiro-cli"),
+    patch(
+        "subprocess.run",
+        return_value=MagicMock(returncode=0, stdout="kiro-cli 2.12.3", stderr=""),
+    ),
 ):
     from jupyter_ai_acp_client.acp_personas.kiro import KiroAcpPersona
+from jupyter_ai_persona_manager import PersonaNotAuthenticated
+
+from jupyter_ai_acp_client.default_acp_client import JaiAcpClient
 from jupyter_ai_acp_client.kiro_client import (
     KiroAcpClient,
     KiroCommand,
     KiroCommands,
-    KiroMeteringUsage,
     KiroMetadata,
+    KiroMeteringUsage,
     KiroModelOption,
     KiroModels,
 )
-from jupyter_ai_acp_client.base_acp_persona import BaseAcpPersona
-from jupyter_ai_acp_client.default_acp_client import JaiAcpClient
-from jupyter_ai_persona_manager import PersonaNotAuthenticated
 
 _ALL_KIRO_MODELS = [
     KiroModels,
@@ -139,9 +142,12 @@ class TestKiroModels:
     def test_wrong_typed_fields_never_raise(self):
         # Every known field present but the wrong type: each degrades to
         # None/empty rather than raising, so a shape change can't crash parsing.
-        assert KiroModels.model_validate(
-            {"currentModelId": 123, "availableModels": "not-a-list"}
-        ).available_models is None
+        assert (
+            KiroModels.model_validate(
+                {"currentModelId": 123, "availableModels": "not-a-list"}
+            ).available_models
+            is None
+        )
         meta = KiroMetadata.model_validate(
             {
                 "sessionId": [1],
@@ -211,9 +217,7 @@ class TestKiroModels:
 
     def test_models_tolerate_null_and_mistyped_fields(self):
         # Explicit null list stays None (the persona treats it as no options).
-        m = KiroModels.model_validate(
-            {"currentModelId": "m1", "availableModels": None}
-        )
+        m = KiroModels.model_validate({"currentModelId": "m1", "availableModels": None})
         assert m.current_model_id == "m1"
         assert m.available_models is None
 
@@ -401,9 +405,13 @@ class TestKiroClientCommands:
         client, _ = _kiro_client()
 
         with patch.object(JaiAcpClient, "ext_notification", AsyncMock()) as generic:
-            await client.ext_notification("other.vendor/thing", {"sessionId": SESSION_ID})
+            await client.ext_notification(
+                "other.vendor/thing", {"sessionId": SESSION_ID}
+            )
 
-        generic.assert_awaited_once_with("other.vendor/thing", {"sessionId": SESSION_ID})
+        generic.assert_awaited_once_with(
+            "other.vendor/thing", {"sessionId": SESSION_ID}
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -652,7 +660,10 @@ class TestKiroPersonaModelConfig:
             KiroModels.model_validate(
                 {
                     "currentModelId": "m1",
-                    "availableModels": [{"name": "no-id"}, {"modelId": "m1", "name": "M1"}],
+                    "availableModels": [
+                        {"name": "no-id"},
+                        {"modelId": "m1", "name": "M1"},
+                    ],
                 }
             )
         )
@@ -664,9 +675,7 @@ class TestKiroPersonaModelConfig:
     def test_null_available_models_yields_empty_options(self):
         persona = _kiro_persona()
         persona.set_kiro_models(
-            KiroModels.model_validate(
-                {"currentModelId": "m1", "availableModels": None}
-            )
+            KiroModels.model_validate({"currentModelId": "m1", "availableModels": None})
         )
 
         model, _ = persona._build_awareness_config()
@@ -780,4 +789,3 @@ class TestKiroUnauthenticated:
         )
         # Opts into the resume poll.
         persona.auth.start_poll.assert_called_once()
-

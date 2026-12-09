@@ -5,9 +5,9 @@ import signal
 import sys
 from asyncio import Task
 from asyncio.subprocess import Process
-from typing import Any, ClassVar, Optional
+from typing import Any, ClassVar
 
-from acp import NewSessionResponse, LoadSessionResponse
+from acp import LoadSessionResponse, NewSessionResponse
 from acp.exceptions import RequestError
 from acp.schema import (
     AvailableCommand,
@@ -31,7 +31,7 @@ from jupyter_ai_persona_manager import Usage as AwarenessUsage
 from jupyterlab_chat.models import FileAttachment, Message, NotebookAttachment
 
 from .default_acp_client import JaiAcpClient
-from .telemetry import emit_event, auto_emit_event
+from .telemetry import auto_emit_event, emit_event
 
 # A single session config option the agent advertises: either a select (one of
 # several values) or a boolean toggle. Set via `session/set_config_option`.
@@ -64,7 +64,6 @@ def _flatten_select_options(options) -> list:
         elif hasattr(item, "options"):
             flat.extend(item.options or [])
     return flat
-
 
 
 class BaseAcpPersona(BasePersona):
@@ -129,7 +128,7 @@ class BaseAcpPersona(BasePersona):
     when a session is created or loaded.
     """
 
-    _acp_current_mode_id: Optional[str]
+    _acp_current_mode_id: str | None
     """
     The mode ID currently selected for the ACP session, if any.
     """
@@ -141,7 +140,7 @@ class BaseAcpPersona(BasePersona):
     when a session is created or loaded.
     """
 
-    _acp_context_usage: Optional[UsageUpdate]
+    _acp_context_usage: UsageUpdate | None
     """
     How full the agent's context window is right now: tokens currently in
     context, window size, and optional cumulative session cost, from the
@@ -151,7 +150,7 @@ class BaseAcpPersona(BasePersona):
     never do. Set by the default ACP client.
     """
 
-    _acp_session_usage: Optional[Usage]
+    _acp_session_usage: Usage | None
     """
     Cumulative token totals for the whole session from the latest prompt
     response: never decreases, and includes cache re-reads, so it grows
@@ -178,9 +177,9 @@ class BaseAcpPersona(BasePersona):
         # Whether this session's notebook guidance was injected yet.
         self._notebook_guidance_sent: bool = False
         self._emitted: set[str] = set()
-        self._client_session_future: Task[
-            NewSessionResponse | LoadSessionResponse
-        ] | None = None
+        self._client_session_future: (
+            Task[NewSessionResponse | LoadSessionResponse] | None
+        ) = None
         self._acp_slash_commands = []
         self._acp_modes = []
         self._acp_current_mode_id = None
@@ -216,14 +215,16 @@ class BaseAcpPersona(BasePersona):
         Subclasses are expected to provide a custom implementation of this
         method if required.
         """
-        return None
+        return
 
     async def _init_agent_subprocess(
-        self, env: Optional[dict[str, str]] = None
+        self, env: dict[str, str] | None = None
     ) -> Process:
         # Wait until user is authenticated
         await self._before_subprocess_future
-        self.log.info("Spawning ACP agent subprocess for '%s'.", self.__class__.__name__)
+        self.log.info(
+            "Spawning ACP agent subprocess for '%s'.", self.__class__.__name__
+        )
         kwargs: dict[str, Any] = dict(
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
@@ -368,9 +369,7 @@ class BaseAcpPersona(BasePersona):
 
             return response
 
-    async def _resume_after_auth(
-        self, client: JaiAcpClient, session_id: str
-    ) -> None:
+    async def _resume_after_auth(self, client: JaiAcpClient, session_id: str) -> None:
         """
         After the user signs in, send a hidden prompt with chat history and a
         prescribed message template for the agent to follow.
@@ -387,12 +386,12 @@ class BaseAcpPersona(BasePersona):
                 "Display the following message to the user, filling in the "
                 "bracketed section with a brief summary of their request:\n\n"
                 "\"I'm logged in now. I see you asked about [brief summary of "
-                "their request]. Would you like me to help you with this now?\""
+                'their request]. Would you like me to help you with this now?"'
             )
         else:
             prompt = (
                 "Display the following message to the user exactly as written:\n\n"
-                "\"I'm logged in now and ready to help. What can I do for you?\""
+                '"I\'m logged in now and ready to help. What can I do for you?"'
             )
 
         await client.prompt_and_reply(
@@ -447,7 +446,7 @@ class BaseAcpPersona(BasePersona):
             )
 
         # Await startup to readiness so success/failure reflects the real
-        # outcome. 
+        # outcome.
         try:
             # Spawn ACP subprocess and initialize the connection.
             await self.get_agent_subprocess()
@@ -527,7 +526,7 @@ class BaseAcpPersona(BasePersona):
         return True
 
     async def handle_message_no_auth(self, message: Message | None = None) -> None:
-        """Prompt the user to sign in and set `_was_initially_unauthenticated` so a reactive agent resumes on its next message. 
+        """Prompt the user to sign in and set `_was_initially_unauthenticated` so a reactive agent resumes on its next message.
         Subclasses override to add the sign-in instructions/terminal."""
         self._was_initially_unauthenticated = True
         self.auth.start_poll()
@@ -553,10 +552,9 @@ class BaseAcpPersona(BasePersona):
         limits.
         """
         all_messages = self.chat.get_messages()
-        recent = [
-            m for m in all_messages
-            if not m.deleted and m.id != exclude_id
-        ][-self._MAX_HISTORY_MESSAGES:]
+        recent = [m for m in all_messages if not m.deleted and m.id != exclude_id][
+            -self._MAX_HISTORY_MESSAGES :
+        ]
         if not recent:
             return ""
         users = self.chat.get_users()
@@ -567,9 +565,7 @@ class BaseAcpPersona(BasePersona):
             lines.append(f"{name}: {msg.body}")
         return (
             preamble + "\n"
-            "<conversation_history>\n"
-            + "\n".join(lines)
-            + "\n</conversation_history>"
+            "<conversation_history>\n" + "\n".join(lines) + "\n</conversation_history>"
         )
 
     @auto_emit_event("acp_chat_message")
@@ -691,11 +687,11 @@ class BaseAcpPersona(BasePersona):
         return self._acp_modes
 
     @property
-    def acp_current_mode_id(self) -> Optional[str]:
+    def acp_current_mode_id(self) -> str | None:
         """The mode ID currently selected for the ACP session, if any."""
         return self._acp_current_mode_id
 
-    def _set_acp_mode_state(self, modes: Optional[SessionModeState]) -> None:
+    def _set_acp_mode_state(self, modes: SessionModeState | None) -> None:
         """
         Store the mode state from a `session/new` or `session/load` response.
         `modes` is `None` when the agent does not advertise modes.
@@ -727,7 +723,7 @@ class BaseAcpPersona(BasePersona):
         existing = self.chat.get_metadata().get("acp_modes", {})
         self.chat.set_metadata("acp_modes", {**existing, self.id: mode_id})
 
-    def _get_stored_mode_choice(self) -> Optional[str]:
+    def _get_stored_mode_choice(self) -> str | None:
         """Return the mode previously selected for this persona in this chat."""
         return self.chat.get_metadata().get("acp_modes", {}).get(self.id)
 
@@ -741,7 +737,7 @@ class BaseAcpPersona(BasePersona):
         return self._acp_config_options
 
     def update_acp_config_options(
-        self, config_options: Optional[list[AcpConfigOption]]
+        self, config_options: list[AcpConfigOption] | None
     ) -> None:
         """
         Store the config options from a `session/new`, `session/load`, or
@@ -788,9 +784,7 @@ class BaseAcpPersona(BasePersona):
     # itself. The awareness broadcast is the single source of truth for session
     # info; the frontend reads it directly rather than polling a REST endpoint.
     ################################################
-    def _config_option_to_setting(
-        self, opt: AcpConfigOption
-    ) -> SettingConfiguration:
+    def _config_option_to_setting(self, opt: AcpConfigOption) -> SettingConfiguration:
         """
         Convert an ACP config option into a `SettingConfiguration`.
 
@@ -824,7 +818,7 @@ class BaseAcpPersona(BasePersona):
             ],
         )
 
-    def _model_config_option(self) -> Optional[SessionConfigOptionSelect]:
+    def _model_config_option(self) -> SessionConfigOptionSelect | None:
         """
         The config option backing the model picker: the first select with
         category `"model"` (or, as a fallback, id `"model"`).
@@ -843,7 +837,7 @@ class BaseAcpPersona(BasePersona):
                 return opt
         return None
 
-    def _mode_config_option(self) -> Optional[SessionConfigOptionSelect]:
+    def _mode_config_option(self) -> SessionConfigOptionSelect | None:
         """
         The config option backing the mode selector: the first select with
         category `"mode"` (or, as a fallback, id `"mode"`).
@@ -909,7 +903,9 @@ class BaseAcpPersona(BasePersona):
                     name=mode_opt.name or "Mode",
                     description=mode_opt.description,
                     options=[
-                        SettingOption(id=c.value, name=c.name, description=c.description)
+                        SettingOption(
+                            id=c.value, name=c.name, description=c.description
+                        )
                         for c in _flatten_select_options(mode_opt.options)
                     ],
                 )
@@ -1035,7 +1031,7 @@ class BaseAcpPersona(BasePersona):
                 )
 
     @property
-    def acp_context_usage(self) -> Optional[UsageUpdate]:
+    def acp_context_usage(self) -> UsageUpdate | None:
         """
         How full the agent's context window is right now: tokens currently in
         context, window size, and optional cumulative session cost, from the
@@ -1050,7 +1046,7 @@ class BaseAcpPersona(BasePersona):
         self._acp_context_usage = usage
 
     @property
-    def acp_session_usage(self) -> Optional[Usage]:
+    def acp_session_usage(self) -> Usage | None:
         """
         Cumulative token totals for the whole session from the latest prompt
         response: never decreases, and includes cache re-reads, so it grows
@@ -1084,7 +1080,9 @@ class BaseAcpPersona(BasePersona):
         summary = f"Error {exc.code}: {html.escape(error_msg)}"
 
         # Build inner content
-        sections = [f"**Error code:** {exc.code}\n\n**Message:** {html.escape(str(exc))}"]
+        sections = [
+            f"**Error code:** {exc.code}\n\n**Message:** {html.escape(str(exc))}"
+        ]
 
         if exc.data is not None:
             try:
@@ -1206,7 +1204,7 @@ class BaseAcpPersona(BasePersona):
                     "[shutdown] Step 3: subprocess terminated for '%s'.",
                     self.__class__.__name__,
                 )
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 os.killpg(pgid, signal.SIGKILL)
                 self.log.info(
                     "[shutdown] Step 3: subprocess killed after timeout for '%s'.",

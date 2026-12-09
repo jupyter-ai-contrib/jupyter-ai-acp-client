@@ -20,7 +20,9 @@ class TestIsAuthError:
         assert _is_auth_error(RequestError.auth_required()) is True
 
     def test_auth_required_with_reason_is_auth_error(self):
-        error = RequestError(-32000, "Authentication required", {"reason": "logged out"})
+        error = RequestError(
+            -32000, "Authentication required", {"reason": "logged out"}
+        )
         assert _is_auth_error(error) is True
 
     def test_max_output_tokens_is_not_auth_error(self):

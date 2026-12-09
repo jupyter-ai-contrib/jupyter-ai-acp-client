@@ -42,15 +42,17 @@ class ClaudeAcpPersona(BaseAcpPersona):
 
     @property
     def defaults(self) -> PersonaDefaults:
-        avatar_path = str(os.path.abspath(
-            os.path.join(os.path.dirname(__file__), "..", "static", "claude.svg")
-        ))
+        avatar_path = str(
+            os.path.abspath(
+                os.path.join(os.path.dirname(__file__), "..", "static", "claude.svg")
+            )
+        )
 
         return PersonaDefaults(
             name="Claude",
             description="Claude Code as an ACP agent persona.",
             avatar_path=avatar_path,
-            system_prompt="unused"
+            system_prompt="unused",
         )
 ```
 

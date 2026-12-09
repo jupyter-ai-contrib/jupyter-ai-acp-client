@@ -18,15 +18,12 @@ from acp.schema import (
     Usage,
     UsageUpdate,
 )
-
-from jupyterlab_chat.models import FileAttachment, NotebookAttachment
-
 from jupyter_ai_persona_manager.persona_events import PersonaSessionState
+from jupyterlab_chat.models import FileAttachment, NotebookAttachment
 
 from jupyter_ai_acp_client.base_acp_persona import BaseAcpPersona
 from jupyter_ai_acp_client.default_acp_client import STOP_REASON_NOTICES, JaiAcpClient
 from jupyter_ai_acp_client.tool_call_manager import ToolCallManager
-
 
 SESSION_ID = "sess-1"
 
@@ -98,7 +95,9 @@ class TestPromptAndReplyContentBlocks:
         blocks = conn.prompt.call_args.kwargs["prompt"]
         assert len(blocks) == 2
         assert isinstance(blocks[1], ResourceContentBlock)
-        assert blocks[1].uri == Path("/home/user/notebooks/src/main.py").resolve().as_uri()
+        assert (
+            blocks[1].uri == Path("/home/user/notebooks/src/main.py").resolve().as_uri()
+        )
         assert blocks[1].name == "main.py"
         assert blocks[1].mime_type == "text/x-python"
 
@@ -314,7 +313,9 @@ class TestStopReasonNotice:
     A turn that ends before the agent completes its answer tells the user why.
     """
 
-    @pytest.mark.parametrize("stop_reason", ["max_tokens", "max_turn_requests", "refusal"])
+    @pytest.mark.parametrize(
+        "stop_reason", ["max_tokens", "max_turn_requests", "refusal"]
+    )
     async def test_incomplete_turn_sends_a_notice(self, stop_reason):
         client, conn, persona = _make_client_and_persona()
         conn.prompt.return_value = MagicMock(stop_reason=stop_reason, usage=None)
@@ -342,7 +343,11 @@ class TestExtNotification:
     async def test_unknown_ext_notification_is_ignored(self):
         client, _, persona = _make_client_and_persona()
 
-        for method in ("kiro.dev/metadata", "kiro.dev/commands/available", "other.vendor/thing"):
+        for method in (
+            "kiro.dev/metadata",
+            "kiro.dev/commands/available",
+            "other.vendor/thing",
+        ):
             await client.ext_notification(method, {"sessionId": SESSION_ID})
 
         persona.report_usage.assert_not_called()
@@ -384,7 +389,9 @@ class TestAwarenessPush:
         client, _, persona = _make_client_and_persona()
         client._loading_sessions = {}
         persona._sync_awareness_config = MagicMock()
-        update = CurrentModeUpdate(sessionUpdate="current_mode_update", currentModeId="code")
+        update = CurrentModeUpdate(
+            sessionUpdate="current_mode_update", currentModeId="code"
+        )
 
         await client.session_update(SESSION_ID, update)
 
@@ -507,5 +514,7 @@ class TestEndSession:
 
         await client.end_session(SESSION_ID)
 
-        client._permission_manager.cancel_all_pending.assert_called_once_with(SESSION_ID)
+        client._permission_manager.cancel_all_pending.assert_called_once_with(
+            SESSION_ID
+        )
         assert SESSION_ID not in client._cancel_requested

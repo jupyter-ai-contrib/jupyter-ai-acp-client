@@ -8,7 +8,7 @@ for Yjs transport as part of chat messages.
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 
 from acp.schema import (
     ContentToolCallContent,
@@ -19,11 +19,9 @@ from acp.schema import (
 from pydantic import BaseModel
 
 
-def ensure_serializable(value: Optional[Any]) -> Optional[Any]:
+def ensure_serializable(value: Any | None) -> Any | None:
     """Convert non-JSON-serializable values to strings for Yjs transport."""
-    if value is not None and not isinstance(
-        value, (str, int, float, bool, list, dict)
-    ):
+    if value is not None and not isinstance(value, (str, int, float, bool, list, dict)):
         return str(value)
     return value
 
@@ -31,25 +29,27 @@ def ensure_serializable(value: Optional[Any]) -> Optional[Any]:
 @dataclass
 class ToolCallDiff:
     """A single file diff from an ACP tool call."""
+
     path: str
     new_text: str
-    old_text: Optional[str] = None
+    old_text: str | None = None
 
 
 class ToolCallState(BaseModel):
     """Tracks the state of a single tool call."""
+
     tool_call_id: str
     title: str
-    kind: Optional[str] = None
-    status: Optional[str] = None
-    raw_input: Optional[Any] = None
-    raw_output: Optional[Any] = None
-    locations: Optional[list[str]] = None
-    permission_options: Optional[list[PermissionOption]] = None
-    permission_status: Optional[Literal['pending', 'resolved']] = None
-    selected_option_id: Optional[str] = None
-    session_id: Optional[str] = None
-    diffs: Optional[list[ToolCallDiff]] = None
+    kind: str | None = None
+    status: str | None = None
+    raw_input: Any | None = None
+    raw_output: Any | None = None
+    locations: list[str] | None = None
+    permission_options: list[PermissionOption] | None = None
+    permission_status: Literal["pending", "resolved"] | None = None
+    selected_option_id: str | None = None
+    session_id: str | None = None
+    diffs: list[ToolCallDiff] | None = None
 
 
 CHAT_COMPONENTS_MIME_TYPE = "application/vnd.jupyter.chat.components"
@@ -112,8 +112,7 @@ def build_grouped_tool_calls_metadata(
         permission_options = tool_call.get("permission_options")
         if permission_options is not None:
             entry["permissionOptions"] = [
-                _serialize_permission_option(option)
-                for option in permission_options
+                _serialize_permission_option(option) for option in permission_options
             ]
 
         diffs = tool_call.get("diffs")
@@ -125,7 +124,7 @@ def build_grouped_tool_calls_metadata(
     return {"toolCalls": entries}
 
 
-def _resolve_path(path: str, root_dir: Optional[str]) -> str:
+def _resolve_path(path: str, root_dir: str | None) -> str:
     """Normalize a file path to an absolute path using root_dir if needed."""
     if root_dir:
         p = Path(path).expanduser()
@@ -168,9 +167,9 @@ def _parse_unified_diff(diff_str: str) -> tuple[str, str] | None:
 
 
 def extract_diffs_from_raw_input(
-    raw_input: Optional[Any],
-    root_dir: Optional[str] = None,
-) -> Optional[list[ToolCallDiff]]:
+    raw_input: Any | None,
+    root_dir: str | None = None,
+) -> list[ToolCallDiff] | None:
     """Extract diffs from raw_input when tool_call.content has no FileEditToolCallContent.
 
     Handles agents that send a unified diff string in raw_input.diff
@@ -196,11 +195,12 @@ def extract_diffs_from_raw_input(
 
 
 def extract_diffs(
-    content: Optional[
-        list[ContentToolCallContent | FileEditToolCallContent | TerminalToolCallContent]
-    ],
-    root_dir: Optional[str] = None,
-) -> Optional[list[ToolCallDiff]]:
+    content: list[
+        ContentToolCallContent | FileEditToolCallContent | TerminalToolCallContent
+    ]
+    | None,
+    root_dir: str | None = None,
+) -> list[ToolCallDiff] | None:
     """Extract FileEditToolCallContent items from an ACP content list.
 
     When root_dir is provided, normalizes relative and tilde paths to absolute
@@ -218,7 +218,7 @@ def extract_diffs(
     return diffs or None
 
 
-def _generate_title(kind: Optional[str], locations: Optional[list[str]] = None) -> str:
+def _generate_title(kind: str | None, locations: list[str] | None = None) -> str:
     """Generate a human-readable title from tool call metadata."""
     kind_verbs = {
         "read": "Reading",
@@ -254,10 +254,10 @@ def update_tool_call_from_start(
     tool_calls: dict[str, ToolCallState],
     tool_call_id: str,
     title: str,
-    kind: Optional[str] = None,
-    locations: Optional[list[str]] = None,
-    diffs: Optional[list[ToolCallDiff]] = None,
-    raw_input: Optional[Any] = None,
+    kind: str | None = None,
+    locations: list[str] | None = None,
+    diffs: list[ToolCallDiff] | None = None,
+    raw_input: Any | None = None,
 ) -> None:
     """
     Apply a ToolCallStart event to the tool calls dict.
@@ -301,13 +301,13 @@ def update_tool_call_from_start(
 def update_tool_call_from_progress(
     tool_calls: dict[str, ToolCallState],
     tool_call_id: str,
-    title: Optional[str] = None,
-    kind: Optional[str] = None,
-    status: Optional[str] = None,
-    raw_input: Optional[Any] = None,
-    raw_output: Optional[Any] = None,
-    locations: Optional[list[str]] = None,
-    diffs: Optional[list[ToolCallDiff]] = None,
+    title: str | None = None,
+    kind: str | None = None,
+    status: str | None = None,
+    raw_input: Any | None = None,
+    raw_output: Any | None = None,
+    locations: list[str] | None = None,
+    diffs: list[ToolCallDiff] | None = None,
 ) -> None:
     """
     Apply a ToolCallProgress event to the tool calls dict.

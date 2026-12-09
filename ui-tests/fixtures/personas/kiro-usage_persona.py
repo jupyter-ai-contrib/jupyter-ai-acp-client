@@ -14,11 +14,12 @@ server config).
 import os
 import sys
 
+from jupyter_ai_persona_manager import PersonaDefaults
+from jupyterlab_chat.models import Message
+
 import jupyter_ai_acp_client
 from jupyter_ai_acp_client.base_acp_persona import BaseAcpPersona
 from jupyter_ai_acp_client.kiro_client import KiroAcpClient
-from jupyter_ai_persona_manager import PersonaDefaults
-from jupyterlab_chat.models import Message
 
 _AGENTS_DIR = os.environ["JAI_TEST_AGENTS_DIR"]
 _AGENT_SCRIPT = os.path.join(_AGENTS_DIR, "usage_agent.py")

@@ -34,24 +34,26 @@ MAX_TERMINALS: int = 50
 # These enable library-injection attacks, code injection, or alter
 # security-sensitive loader/interpreter behaviour.
 # Sources: elttam.com/blog/env/, JupyterHub Issue #1654, Kibana CVE-2019-7609.
-_DENIED_ENV_VARS: frozenset[str] = frozenset({
-    # Native library injection
-    "LD_PRELOAD",
-    "LD_LIBRARY_PATH",
-    "LD_AUDIT",
-    "DYLD_INSERT_LIBRARIES",
-    "DYLD_LIBRARY_PATH",
-    "DYLD_FRAMEWORK_PATH",
-    # Python code injection
-    "PYTHONPATH",
-    "PYTHONSTARTUP",
-    "PYTHONHOME",
-    # Node.js code injection
-    "NODE_OPTIONS",
-    # Shell startup injection
-    "BASH_ENV",
-    "ENV",
-})
+_DENIED_ENV_VARS: frozenset[str] = frozenset(
+    {
+        # Native library injection
+        "LD_PRELOAD",
+        "LD_LIBRARY_PATH",
+        "LD_AUDIT",
+        "DYLD_INSERT_LIBRARIES",
+        "DYLD_LIBRARY_PATH",
+        "DYLD_FRAMEWORK_PATH",
+        # Python code injection
+        "PYTHONPATH",
+        "PYTHONSTARTUP",
+        "PYTHONHOME",
+        # Node.js code injection
+        "NODE_OPTIONS",
+        # Shell startup injection
+        "BASH_ENV",
+        "ENV",
+    }
+)
 
 
 def _log_output_task_exception(task: asyncio.Task) -> None:

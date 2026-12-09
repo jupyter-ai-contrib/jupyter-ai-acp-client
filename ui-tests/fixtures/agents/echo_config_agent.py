@@ -41,20 +41,23 @@ from acp.schema import (
 # Config option id -> (default value, [allowed values]). The defaults match the
 # example in the issue.
 CONFIG_DEFAULTS = {
-    "model": ("claude-haiku-45", ["claude-haiku-45", "claude-opus-48", "claude-fable-5"]),
+    "model": (
+        "claude-haiku-45",
+        ["claude-haiku-45", "claude-opus-48", "claude-fable-5"],
+    ),
     "effort_level": ("medium", ["low", "medium", "high"]),
 }
 
 
-def _option(config_id: str, current: str, values: list[str]) -> SessionConfigOptionSelect:
+def _option(
+    config_id: str, current: str, values: list[str]
+) -> SessionConfigOptionSelect:
     return SessionConfigOptionSelect(
         id=config_id,
         name=config_id.replace("_", " ").title(),
         type="select",
         currentValue=current,
-        options=[
-            SessionConfigSelectOption(value=v, name=v) for v in values
-        ],
+        options=[SessionConfigSelectOption(value=v, name=v) for v in values],
     )
 
 
