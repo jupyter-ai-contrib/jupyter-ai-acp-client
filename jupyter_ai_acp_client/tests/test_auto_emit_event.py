@@ -11,7 +11,7 @@ class _RecordingLogger:
     def __init__(self):
         self.events: list[dict] = []
 
-    def emit(self, schema_id, data):  # noqa: ARG002 - signature parity
+    def emit(self, schema_id, data):
         self.events.append(data)
 
 
@@ -40,8 +40,11 @@ async def test_success_emits_success_event():
 
     assert await _op(persona) == "ok"
     assert persona.event_logger.events == [
-        {"operation": "acp_server_init", "outcome": "success",
-         "details": {"persona_class": "_Persona"}}
+        {
+            "operation": "acp_server_init",
+            "outcome": "success",
+            "details": {"persona_class": "_Persona"},
+        }
     ]
 
 

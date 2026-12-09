@@ -329,6 +329,7 @@ Create RESTful endpoints in `jupyter_ai_acp_client/routes.py`:
 from jupyter_server.base.handlers import APIHandler
 from jupyter_server.utils import url_path_join
 
+
 class DataRouteHandler(APIHandler):
     def get(self):
         """Handle GET requests."""
@@ -340,6 +341,7 @@ class DataRouteHandler(APIHandler):
         body = self.get_json_body()
         # Process body...
         self.finish({"status": "success"})
+
 
 def setup_route_handlers(web_app):
     base_url = web_app.settings.get("base_url", "/")

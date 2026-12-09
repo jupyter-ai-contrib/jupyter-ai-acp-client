@@ -20,7 +20,9 @@ _BUNDLED_CONFIG = os.path.join(os.path.dirname(__file__), "opencode.json")
 def _has_user_config() -> bool:
     """Check if user has a global OpenCode config file."""
     config_dir = Path.home() / ".config" / "opencode"
-    return (config_dir / "opencode.json").exists() or (config_dir / "opencode.jsonc").exists()
+    return (config_dir / "opencode.json").exists() or (
+        config_dir / "opencode.jsonc"
+    ).exists()
 
 
 def _is_auth_error(error: Exception) -> bool:
@@ -53,6 +55,7 @@ def _check_opencode() -> None:
             capture_output=True,
             text=True,
             timeout=5,
+            check=False,
         )
     except subprocess.TimeoutExpired:
         raise PersonaRequirementsUnmet(
@@ -61,8 +64,7 @@ def _check_opencode() -> None:
         )
     except FileNotFoundError:
         raise PersonaRequirementsUnmet(
-            "opencode command not found."
-            " Please ensure opencode is properly installed."
+            "opencode command not found. Please ensure opencode is properly installed."
         )
 
     if result.returncode != 0:
@@ -108,9 +110,7 @@ class OpenCodeAcpPersona(BaseAcpPersona):
     def defaults(self) -> PersonaDefaults:
         avatar_path = str(
             os.path.abspath(
-                os.path.join(
-                    os.path.dirname(__file__), "..", "static", "opencode.svg"
-                )
+                os.path.join(os.path.dirname(__file__), "..", "static", "opencode.svg")
             )
         )
 

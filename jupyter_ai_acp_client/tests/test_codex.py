@@ -1,8 +1,5 @@
 """Tests for the Codex ACP persona error handling."""
 
-from unittest.mock import patch
-
-import pytest
 from acp.exceptions import RequestError
 
 

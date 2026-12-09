@@ -16,8 +16,8 @@ It handles two behaviors of `pi-acp` that do not fit Jupyter AI:
 """
 
 import asyncio
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import AsyncIterator
 
 from acp.schema import (
     AgentMessageChunk,
@@ -50,8 +50,10 @@ class PiAcpClient(JaiAcpClient):
         """
         async with self._activity:
             await self._activity.wait_for(
-                lambda: self._prompts_in_progress == 0
-                and not self._session_change_in_progress
+                lambda: (
+                    self._prompts_in_progress == 0
+                    and not self._session_change_in_progress
+                )
             )
             self._session_change_in_progress = True
         try:
@@ -63,9 +65,7 @@ class PiAcpClient(JaiAcpClient):
 
     async def prompt_and_reply(self, *args, **kwargs) -> PromptResponse:
         async with self._activity:
-            await self._activity.wait_for(
-                lambda: not self._session_change_in_progress
-            )
+            await self._activity.wait_for(lambda: not self._session_change_in_progress)
             self._prompts_in_progress += 1
         try:
             return await super().prompt_and_reply(*args, **kwargs)

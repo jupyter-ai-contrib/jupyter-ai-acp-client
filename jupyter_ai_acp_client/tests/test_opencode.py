@@ -13,8 +13,10 @@ _mock_run.returncode = 0
 _mock_run.stdout = "1.0.0"
 _mock_run.stderr = ""
 
-with patch("shutil.which", return_value="/usr/bin/opencode"), \
-     patch("subprocess.run", return_value=_mock_run):
+with (
+    patch("shutil.which", return_value="/usr/bin/opencode"),
+    patch("subprocess.run", return_value=_mock_run),
+):
     from jupyter_ai_acp_client.acp_personas.opencode import (
         _check_opencode,
         _has_user_config,
@@ -77,50 +79,69 @@ class TestCheckOpencode:
     """Tests for _check_opencode() version guard."""
 
     def test_not_installed(self):
-        with patch("shutil.which", return_value=None):
-            with pytest.raises(PersonaRequirementsUnmet, match="requires `opencode`"):
-                _check_opencode()
+        with (
+            patch("shutil.which", return_value=None),
+            pytest.raises(PersonaRequirementsUnmet, match="requires `opencode`"),
+        ):
+            _check_opencode()
 
     def test_valid_version(self):
-        with patch("shutil.which", return_value="/usr/bin/opencode"), \
-             patch("subprocess.run", return_value=_mock_result("opencode v1.2.3")):
+        with (
+            patch("shutil.which", return_value="/usr/bin/opencode"),
+            patch("subprocess.run", return_value=_mock_result("opencode v1.2.3")),
+        ):
             _check_opencode()  # should not raise
 
     def test_valid_v2_version(self):
-        with patch("shutil.which", return_value="/usr/bin/opencode"), \
-             patch("subprocess.run", return_value=_mock_result("opencode v2.2.5")):
+        with (
+            patch("shutil.which", return_value="/usr/bin/opencode"),
+            patch("subprocess.run", return_value=_mock_result("opencode v2.2.5")),
+        ):
             _check_opencode()  # should not raise
 
     def test_too_old_version_says_upgrade(self):
-        with patch("shutil.which", return_value="/usr/bin/opencode"), \
-             patch("subprocess.run", return_value=_mock_result("opencode v0.9.0")):
-            with pytest.raises(PersonaRequirementsUnmet, match="Please upgrade opencode"):
-                _check_opencode()
+        with (
+            patch("shutil.which", return_value="/usr/bin/opencode"),
+            patch("subprocess.run", return_value=_mock_result("opencode v0.9.0")),
+            pytest.raises(PersonaRequirementsUnmet, match="Please upgrade opencode"),
+        ):
+            _check_opencode()
 
     def test_too_new_version_says_downgrade(self):
-        with patch("shutil.which", return_value="/usr/bin/opencode"), \
-             patch("subprocess.run", return_value=_mock_result("opencode v3.0.0")):
-            with pytest.raises(PersonaRequirementsUnmet, match="Please downgrade opencode"):
-                _check_opencode()
+        with (
+            patch("shutil.which", return_value="/usr/bin/opencode"),
+            patch("subprocess.run", return_value=_mock_result("opencode v3.0.0")),
+            pytest.raises(PersonaRequirementsUnmet, match="Please downgrade opencode"),
+        ):
+            _check_opencode()
 
 
 class TestHasUserConfig:
     """Tests for _has_user_config() global config detection."""
 
     def test_no_config_files(self, tmp_path):
-        with patch("jupyter_ai_acp_client.acp_personas.opencode.Path.home", return_value=tmp_path):
+        with patch(
+            "jupyter_ai_acp_client.acp_personas.opencode.Path.home",
+            return_value=tmp_path,
+        ):
             assert _has_user_config() is False
 
     def test_json_config_exists(self, tmp_path):
         config_dir = tmp_path / ".config" / "opencode"
         config_dir.mkdir(parents=True)
         (config_dir / "opencode.json").write_text("{}")
-        with patch("jupyter_ai_acp_client.acp_personas.opencode.Path.home", return_value=tmp_path):
+        with patch(
+            "jupyter_ai_acp_client.acp_personas.opencode.Path.home",
+            return_value=tmp_path,
+        ):
             assert _has_user_config() is True
 
     def test_jsonc_config_exists(self, tmp_path):
         config_dir = tmp_path / ".config" / "opencode"
         config_dir.mkdir(parents=True)
         (config_dir / "opencode.jsonc").write_text("{}")
-        with patch("jupyter_ai_acp_client.acp_personas.opencode.Path.home", return_value=tmp_path):
+        with patch(
+            "jupyter_ai_acp_client.acp_personas.opencode.Path.home",
+            return_value=tmp_path,
+        ):
             assert _has_user_config() is True

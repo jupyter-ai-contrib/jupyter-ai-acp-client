@@ -20,17 +20,17 @@ import pytest
 from acp import RequestError
 
 from jupyter_ai_acp_client.terminal_manager import (
+    _DENIED_ENV_VARS,
     DEFAULT_OUTPUT_BYTE_LIMIT,
     MAX_TERMINALS,
     TerminalInfo,
     TerminalManager,
-    _DENIED_ENV_VARS,
 )
-
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _make_manager() -> TerminalManager:
     """Create a TerminalManager with the running event loop."""
@@ -82,6 +82,7 @@ SESSION = "sess-1"
 # ===================================================================
 # _set_exit_status
 # ===================================================================
+
 
 class TestSetExitStatus:
     """Tests for signal-aware exit status translation."""
@@ -140,6 +141,7 @@ class TestSetExitStatus:
 # _trim_front_at_char_boundary
 # ===================================================================
 
+
 class TestTrimFrontAtCharBoundary:
     """Tests for UTF-8 safe front-trimming."""
 
@@ -161,10 +163,10 @@ class TestTrimFrontAtCharBoundary:
     async def test_trim_preserves_complete_utf8_2byte(self):
         # "Aé" = b'A\xc3\xa9', trim to 2 bytes → removes "A", cut lands
         # on \xa9 (continuation), skip forward past it → empty or next char
-        buf = bytearray("Aé".encode("utf-8"))  # b'A\xc3\xa9'
+        buf = bytearray("Aé".encode())  # b'A\xc3\xa9'
         TerminalManager._trim_front_at_char_boundary(buf, 2)
         # After trimming front by 1 byte: b'\xc3\xa9' (2 bytes) — that's valid "é"
-        assert buf == "é".encode("utf-8")
+        assert buf == "é".encode()
 
     async def test_trim_skips_orphaned_continuation(self):
         # b'\xc3\xa9XY' (4 bytes), limit=2 → excess=2, del [:2] → b'XY'
@@ -176,7 +178,7 @@ class TestTrimFrontAtCharBoundary:
         # "€" = b'\xe2\x82\xac' (3 bytes)
         # "A€B" = b'A\xe2\x82\xacB' (5 bytes), limit=3 → excess=2
         # del [:2] → b'\x82\xacB', \x82 is continuation → skip 2 cont. bytes → b'B'
-        buf = bytearray("A€B".encode("utf-8"))
+        buf = bytearray("A€B".encode())
         TerminalManager._trim_front_at_char_boundary(buf, 3)
         assert buf == bytearray(b"B")
 
@@ -184,7 +186,7 @@ class TestTrimFrontAtCharBoundary:
         # "𝄞" = b'\xf0\x9d\x84\x9e' (4 bytes)
         # "A𝄞B" (6 bytes), limit=4 → excess=2
         # del [:2] → b'\x84\x9eB', both cont. → skip 2 → b'B'
-        buf = bytearray("A𝄞B".encode("utf-8"))
+        buf = bytearray("A𝄞B".encode())
         TerminalManager._trim_front_at_char_boundary(buf, 4)
         assert buf == bytearray(b"B")
 
@@ -210,6 +212,7 @@ class TestTrimFrontAtCharBoundary:
 # create_terminal
 # ===================================================================
 
+
 class TestCreateTerminal:
     """Tests for create_terminal validation and limits."""
 
@@ -226,7 +229,9 @@ class TestCreateTerminal:
     async def test_relative_cwd_rejected(self):
         mgr = _make_manager()
         with pytest.raises(RequestError):
-            await mgr.create_terminal(command="echo hi", session_id=SESSION, cwd="relative/path")
+            await mgr.create_terminal(
+                command="echo hi", session_id=SESSION, cwd="relative/path"
+            )
 
     async def test_nonexistent_cwd_rejected(self):
         mgr = _make_manager()
@@ -267,19 +272,25 @@ class TestCreateTerminal:
         env[0].value = "hello"
         # Should not raise for allowed env vars (but will fail on actual
         # subprocess exec — we just verify env validation passes)
-        with patch("asyncio.create_subprocess_exec", new_callable=AsyncMock) as mock_exec:
+        with patch(
+            "asyncio.create_subprocess_exec", new_callable=AsyncMock
+        ) as mock_exec:
             mock_proc = MagicMock()
             mock_proc.stdout = AsyncMock()
             mock_proc.stdout.read = AsyncMock(return_value=b"")
             mock_proc.returncode = 0
             mock_proc.wait = AsyncMock(return_value=0)
             mock_exec.return_value = mock_proc
-            resp = await mgr.create_terminal(command="echo hi", session_id=SESSION, env=env)
+            resp = await mgr.create_terminal(
+                command="echo hi", session_id=SESSION, env=env
+            )
             assert resp.terminal_id is not None
 
     async def test_default_byte_limit_applied(self):
         mgr = _make_manager()
-        with patch("asyncio.create_subprocess_exec", new_callable=AsyncMock) as mock_exec:
+        with patch(
+            "asyncio.create_subprocess_exec", new_callable=AsyncMock
+        ) as mock_exec:
             mock_proc = MagicMock()
             mock_proc.stdout = AsyncMock()
             mock_proc.stdout.read = AsyncMock(return_value=b"")
@@ -292,7 +303,9 @@ class TestCreateTerminal:
 
     async def test_explicit_byte_limit_zero_honoured(self):
         mgr = _make_manager()
-        with patch("asyncio.create_subprocess_exec", new_callable=AsyncMock) as mock_exec:
+        with patch(
+            "asyncio.create_subprocess_exec", new_callable=AsyncMock
+        ) as mock_exec:
             mock_proc = MagicMock()
             mock_proc.stdout = AsyncMock()
             mock_proc.stdout.read = AsyncMock(return_value=b"")
@@ -307,7 +320,9 @@ class TestCreateTerminal:
 
     async def test_start_new_session_passed(self):
         mgr = _make_manager()
-        with patch("asyncio.create_subprocess_exec", new_callable=AsyncMock) as mock_exec:
+        with patch(
+            "asyncio.create_subprocess_exec", new_callable=AsyncMock
+        ) as mock_exec:
             mock_proc = MagicMock()
             mock_proc.stdout = AsyncMock()
             mock_proc.stdout.read = AsyncMock(return_value=b"")
@@ -322,6 +337,7 @@ class TestCreateTerminal:
 # ===================================================================
 # terminal_output
 # ===================================================================
+
 
 class TestTerminalOutput:
     """Tests for terminal_output including race-safe exit status."""
@@ -380,6 +396,7 @@ class TestTerminalOutput:
 # wait_for_terminal_exit
 # ===================================================================
 
+
 class TestWaitForTerminalExit:
     """Tests for wait_for_terminal_exit with signal-aware handling."""
 
@@ -406,6 +423,7 @@ class TestWaitForTerminalExit:
 # kill_terminal
 # ===================================================================
 
+
 class TestKillTerminal:
     """Tests for kill_terminal with process group kill and fallback."""
 
@@ -430,8 +448,10 @@ class TestKillTerminal:
         info.process.returncode = None
         mgr._terminals["t1"] = info
 
-        with patch("os.killpg", side_effect=ProcessLookupError), \
-             patch("os.getpgid", return_value=12345):
+        with (
+            patch("os.killpg", side_effect=ProcessLookupError),
+            patch("os.getpgid", return_value=12345),
+        ):
             await mgr.kill_terminal(session_id=SESSION, terminal_id="t1")
             info.process.kill.assert_called_once()
 
@@ -462,6 +482,7 @@ class TestKillTerminal:
 # ===================================================================
 # release_terminal
 # ===================================================================
+
 
 class TestReleaseTerminal:
     """Tests for release_terminal resource cleanup."""
@@ -510,6 +531,7 @@ class TestReleaseTerminal:
 # cleanup_session
 # ===================================================================
 
+
 class TestCleanupSession:
     """Tests for cleanup_session: normal cleanup and failure logging."""
 
@@ -539,10 +561,15 @@ class TestCleanupSession:
         info.session_id = SESSION
         mgr._terminals["t1"] = info
 
-        with patch.object(
-            mgr, "release_terminal", new_callable=AsyncMock,
-            side_effect=RuntimeError("boom"),
-        ), patch("jupyter_ai_acp_client.terminal_manager.log") as mock_log:
+        with (
+            patch.object(
+                mgr,
+                "release_terminal",
+                new_callable=AsyncMock,
+                side_effect=RuntimeError("boom"),
+            ),
+            patch("jupyter_ai_acp_client.terminal_manager.log") as mock_log,
+        ):
             await mgr.cleanup_session(SESSION)
             mock_log.warning.assert_called_once()
             # Should include terminal_id and session_id
@@ -554,6 +581,7 @@ class TestCleanupSession:
 # ===================================================================
 # _read_terminal_output (tail retention integration)
 # ===================================================================
+
 
 class TestReadTerminalOutput:
     """Integration-style tests for the background output reader."""
@@ -606,6 +634,7 @@ class TestReadTerminalOutput:
         mgr._terminals["t1"] = info
 
         call_count = 0
+
         async def failing_read(n):
             nonlocal call_count
             call_count += 1
@@ -626,6 +655,7 @@ class TestReadTerminalOutput:
 # ===================================================================
 # Constants
 # ===================================================================
+
 
 class TestConstants:
     """Verify module-level constants are sensible."""

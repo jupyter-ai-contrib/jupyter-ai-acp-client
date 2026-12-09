@@ -20,9 +20,12 @@ from jupyter_ai_persona_manager import PersonaRequirementsUnmet
 
 # `pi.py` checks for `pi-acp` and `pi` at import time. Satisfy the check so
 # that the tests run without the binaries.
-with patch("shutil.which", return_value="/usr/bin/pi"), patch(
-    "subprocess.run",
-    return_value=MagicMock(returncode=0, stdout="1.8.0\n", stderr=""),
+with (
+    patch("shutil.which", return_value="/usr/bin/pi"),
+    patch(
+        "subprocess.run",
+        return_value=MagicMock(returncode=0, stdout="1.8.0\n", stderr=""),
+    ),
 ):
     from jupyter_ai_acp_client.acp_personas.pi import PiAcpPersona, _check_pi
 from jupyter_ai_acp_client.base_acp_persona import BaseAcpPersona
@@ -72,8 +75,9 @@ def _check_pi_with(result=None, side_effect=None) -> None:
     """
     Run `_check_pi()` with both binaries on the `PATH` and a `pi --version` result.
     """
-    with patch("shutil.which", return_value="/usr/bin/pi"), patch(
-        "subprocess.run", return_value=result, side_effect=side_effect
+    with (
+        patch("shutil.which", return_value="/usr/bin/pi"),
+        patch("subprocess.run", return_value=result, side_effect=side_effect),
     ):
         _check_pi()
 
@@ -81,17 +85,21 @@ def _check_pi_with(result=None, side_effect=None) -> None:
 class TestCheckPi:
     def test_adapter_not_installed(self):
         which = lambda name: None if name == "pi-acp" else "/usr/bin/pi"
-        with patch("shutil.which", side_effect=which):
-            with pytest.raises(PersonaRequirementsUnmet, match="npm install -g pi-acp"):
-                _check_pi()
+        with (
+            patch("shutil.which", side_effect=which),
+            pytest.raises(PersonaRequirementsUnmet, match="npm install -g pi-acp"),
+        ):
+            _check_pi()
 
     def test_pi_not_installed(self):
         which = lambda name: None if name == "pi" else "/usr/bin/pi-acp"
-        with patch("shutil.which", side_effect=which):
-            with pytest.raises(
+        with (
+            patch("shutil.which", side_effect=which),
+            pytest.raises(
                 PersonaRequirementsUnmet, match="@earendil-works/pi-coding-agent"
-            ):
-                _check_pi()
+            ),
+        ):
+            _check_pi()
 
     @pytest.mark.parametrize("stdout", ["1.0.0\n", "1.8.0\n", "v2.0.0\n", "10.2.3\n"])
     def test_supported_version(self, stdout):
@@ -163,11 +171,13 @@ class TestPiPersona:
     async def test_other_errors_from_prompt_propagate(self):
         persona = _pi_persona()
         error = RequestError(-32603, "Internal error")
-        with patch.object(
-            BaseAcpPersona, "process_message", new=AsyncMock(side_effect=error)
+        with (
+            patch.object(
+                BaseAcpPersona, "process_message", new=AsyncMock(side_effect=error)
+            ),
+            pytest.raises(RequestError),
         ):
-            with pytest.raises(RequestError):
-                await persona.process_message(MagicMock())
+            await persona.process_message(MagicMock())
         persona.send_message.assert_not_called()
 
     async def test_setup_message_does_not_arm_the_resume_step(self):
@@ -228,8 +238,9 @@ class TestPiClientSessionChange:
             events.append("session created")
             return NewSessionResponse(session_id="sess-2")
 
-        with patch.object(JaiAcpClient, "prompt_and_reply", new=prompt), patch.object(
-            JaiAcpClient, "create_session", new=create
+        with (
+            patch.object(JaiAcpClient, "prompt_and_reply", new=prompt),
+            patch.object(JaiAcpClient, "create_session", new=create),
         ):
             prompt_task = asyncio.create_task(client.prompt_and_reply(SESSION_ID, "hi"))
             await asyncio.sleep(0)
@@ -255,8 +266,9 @@ class TestPiClientSessionChange:
         async def prompt(self, *args, **kwargs):
             events.append("prompt started")
 
-        with patch.object(JaiAcpClient, "_load_session_rpc", new=load), patch.object(
-            JaiAcpClient, "prompt_and_reply", new=prompt
+        with (
+            patch.object(JaiAcpClient, "_load_session_rpc", new=load),
+            patch.object(JaiAcpClient, "prompt_and_reply", new=prompt),
         ):
             load_task = asyncio.create_task(
                 client._load_session_rpc(MagicMock(), SESSION_ID)
@@ -292,13 +304,15 @@ class TestPiClientSessionChange:
 
     async def test_failed_prompt_releases_the_session_change(self):
         client = _pi_client()
-        with patch.object(
-            JaiAcpClient,
-            "prompt_and_reply",
-            new=AsyncMock(side_effect=RuntimeError("boom")),
+        with (
+            patch.object(
+                JaiAcpClient,
+                "prompt_and_reply",
+                new=AsyncMock(side_effect=RuntimeError("boom")),
+            ),
+            pytest.raises(RuntimeError),
         ):
-            with pytest.raises(RuntimeError):
-                await client.prompt_and_reply(SESSION_ID, "hi")
+            await client.prompt_and_reply(SESSION_ID, "hi")
 
         session = NewSessionResponse(session_id="sess-2")
         with patch.object(

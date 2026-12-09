@@ -28,7 +28,8 @@ misread.
 
 from __future__ import annotations
 
-from typing import Any, Optional, TypeVar
+import logging
+from typing import Any, TypeVar
 
 from acp.meta import AGENT_METHODS
 from acp.schema import (
@@ -43,8 +44,6 @@ from jupyter_ai_persona_manager import Usage as AwarenessUsage
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from .default_acp_client import JaiAcpClient
-
-import logging
 
 log = logging.getLogger(__name__)
 
@@ -92,13 +91,13 @@ class KiroModelOption(BaseModel):
         populate_by_name=True, extra="ignore", protected_namespaces=()
     )
 
-    model_id: Optional[str] = Field(default=None, alias="modelId")
-    name: Optional[str] = None
-    description: Optional[str] = None
+    model_id: str | None = Field(default=None, alias="modelId")
+    name: str | None = None
+    description: str | None = None
 
-    _coerce_strings = field_validator(
-        "model_id", "name", "description", mode="before"
-    )(_str_or_none)
+    _coerce_strings = field_validator("model_id", "name", "description", mode="before")(
+        _str_or_none
+    )
 
 
 class KiroModels(BaseModel):
@@ -111,8 +110,8 @@ class KiroModels(BaseModel):
         populate_by_name=True, extra="ignore", protected_namespaces=()
     )
 
-    current_model_id: Optional[str] = Field(default=None, alias="currentModelId")
-    available_models: Optional[list[KiroModelOption]] = Field(
+    current_model_id: str | None = Field(default=None, alias="currentModelId")
+    available_models: list[KiroModelOption] | None = Field(
         default=None, alias="availableModels"
     )
 
@@ -132,9 +131,9 @@ class KiroMeteringUsage(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
 
-    value: Optional[float] = None
-    unit: Optional[str] = None
-    unit_plural: Optional[str] = Field(default=None, alias="unitPlural")
+    value: float | None = None
+    unit: str | None = None
+    unit_plural: str | None = Field(default=None, alias="unitPlural")
 
     _coerce_value = field_validator("value", mode="before")(_float_or_none)
     _coerce_strings = field_validator("unit", "unit_plural", mode="before")(
@@ -150,14 +149,14 @@ class KiroMetadata(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
 
-    session_id: Optional[str] = Field(default=None, alias="sessionId")
-    context_usage_percentage: Optional[float] = Field(
+    session_id: str | None = Field(default=None, alias="sessionId")
+    context_usage_percentage: float | None = Field(
         default=None, alias="contextUsagePercentage"
     )
-    metering_usage: Optional[list[KiroMeteringUsage]] = Field(
+    metering_usage: list[KiroMeteringUsage] | None = Field(
         default=None, alias="meteringUsage"
     )
-    turn_duration_ms: Optional[float] = Field(default=None, alias="turnDurationMs")
+    turn_duration_ms: float | None = Field(default=None, alias="turnDurationMs")
 
     _coerce_session_id = field_validator("session_id", mode="before")(_str_or_none)
     _coerce_numbers = field_validator(
@@ -177,9 +176,9 @@ class KiroCommand(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
 
-    name: Optional[str] = None
-    description: Optional[str] = None
-    meta: Optional[dict] = None
+    name: str | None = None
+    description: str | None = None
+    meta: dict | None = None
 
     _coerce_strings = field_validator("name", "description", mode="before")(
         _str_or_none
@@ -196,8 +195,8 @@ class KiroCommands(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
 
-    session_id: Optional[str] = Field(default=None, alias="sessionId")
-    commands: Optional[list[KiroCommand]] = None
+    session_id: str | None = Field(default=None, alias="sessionId")
+    commands: list[KiroCommand] | None = None
 
     _coerce_session_id = field_validator("session_id", mode="before")(_str_or_none)
 
@@ -288,7 +287,7 @@ class KiroAcpClient(JaiAcpClient):
         return response
 
     @staticmethod
-    def _push_models(persona, models: Optional[KiroModels]) -> None:
+    def _push_models(persona, models: KiroModels | None) -> None:
         """
         Hand the captured models to the persona if it accepts them. Only
         `KiroAcpPersona` surfaces a model picker (via `set_kiro_models`); other
@@ -300,7 +299,7 @@ class KiroAcpClient(JaiAcpClient):
             setter(models)
 
     @staticmethod
-    def _parse_models(raw: Any) -> Optional[KiroModels]:
+    def _parse_models(raw: Any) -> KiroModels | None:
         """Parse the legacy ``models`` block off a raw session response, if any."""
         if isinstance(raw, dict) and isinstance(raw.get("models"), dict):
             return _safe_parse(KiroModels, raw["models"])

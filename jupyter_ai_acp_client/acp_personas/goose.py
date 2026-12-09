@@ -46,6 +46,7 @@ def _check_goose():
             capture_output=True,
             text=True,
             timeout=5,
+            check=False,
         )
 
         if result.returncode != 0:
@@ -84,8 +85,7 @@ def _check_goose():
         )
     except FileNotFoundError:
         raise PersonaRequirementsUnmet(
-            "goose command not found."
-            " Please ensure goose is properly installed."
+            "goose command not found. Please ensure goose is properly installed."
         )
 
 
@@ -101,9 +101,7 @@ class GooseAcpPersona(BaseAcpPersona):
     def defaults(self) -> PersonaDefaults:
         avatar_path = str(
             os.path.abspath(
-                os.path.join(
-                    os.path.dirname(__file__), "..", "static", "goose.svg"
-                )
+                os.path.join(os.path.dirname(__file__), "..", "static", "goose.svg")
             )
         )
 

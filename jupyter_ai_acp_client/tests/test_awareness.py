@@ -108,9 +108,7 @@ class TestBuildAwarenessConfig:
     def test_model_category_option_becomes_model_configuration(self):
         persona = _awareness_persona(
             config_options=[
-                _select_option(
-                    "model", "opus", ["opus", "haiku"], category="model"
-                ),
+                _select_option("model", "opus", ["opus", "haiku"], category="model"),
             ]
         )
 
@@ -157,7 +155,10 @@ class TestBuildAwarenessConfig:
 
     def test_mode_and_other_options_become_general_settings(self):
         persona = _awareness_persona(
-            modes=[SessionMode(id="plan", name="Plan"), SessionMode(id="code", name="Code")],
+            modes=[
+                SessionMode(id="plan", name="Plan"),
+                SessionMode(id="code", name="Code"),
+            ],
             current_mode="plan",
             config_options=[
                 _select_option("effort", "high", ["low", "high"]),
@@ -360,6 +361,7 @@ class TestSyncAwarenessUsage:
 # records the new current values, and rebroadcasts — so these no longer filter,
 # sync awareness, or swallow errors.
 
+
 class TestUpdateModel:
     """update_model applies the choice through the backing model config option
     (models are config options now; session/set_model was removed)."""
@@ -367,7 +369,9 @@ class TestUpdateModel:
     async def test_applies_model_category_option(self):
         persona = _awareness_persona(
             config_options=[
-                _select_option("chosen_model", "gpt", ["gpt", "claude"], category="model")
+                _select_option(
+                    "chosen_model", "gpt", ["gpt", "claude"], category="model"
+                )
             ]
         )
         persona.set_acp_config_option = AsyncMock()

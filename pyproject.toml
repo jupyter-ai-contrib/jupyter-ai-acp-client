@@ -109,3 +109,19 @@ copilot-acp = "jupyter_ai_acp_client.acp_personas.copilot:CopilotAcpPersona"
 goose-acp = "jupyter_ai_acp_client.acp_personas.goose:GooseAcpPersona"
 kilo-acp = "jupyter_ai_acp_client.acp_personas.kilo:KiloAcpPersona"
 pi-acp = "jupyter_ai_acp_client.acp_personas.pi:PiAcpPersona"
+
+[tool.ruff.lint]
+ignore = [
+    # Broad `except Exception` is deliberate in best-effort cleanup, shutdown,
+    # telemetry and optional-import paths, where one failure must not stop the rest.
+    "BLE001",
+    # `try`/`except`/`pass` in the same best-effort shutdown and cleanup code.
+    "S110",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# `handlers` overrides a traitlets `List` trait on ExtensionApp, so `ClassVar`
+# would be the wrong annotation.
+"jupyter_ai_acp_client/extension_app.py" = ["RUF012"]
+# Jupyter's config loader injects `c` into config files.
+"ui-tests/jupyter_server_test_config.py" = ["F821"]

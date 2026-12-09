@@ -152,7 +152,11 @@ class TestGetAllMessageIds:
         mgr.handle_start(SESSION_ID, make_tool_call_start("tc-1"), persona)
         mgr.get_or_create_text_message(SESSION_ID, persona)
 
-        assert mgr.get_all_message_ids(SESSION_ID) == ["msg-text", "msg-tc", "msg-text2"]
+        assert mgr.get_all_message_ids(SESSION_ID) == [
+            "msg-text",
+            "msg-tc",
+            "msg-text2",
+        ]
 
 
 class TestGetOrCreateTextMessage:
@@ -216,7 +220,9 @@ class TestHandleStart:
         persona = make_persona(["msg-1"])
         mgr.reset(SESSION_ID)
 
-        mgr.handle_start(SESSION_ID, make_tool_call_start("tc-1", "Reading", "read"), persona)
+        mgr.handle_start(
+            SESSION_ID, make_tool_call_start("tc-1", "Reading", "read"), persona
+        )
 
         assert "tc-1" in mgr._sessions[SESSION_ID].tool_calls
         assert mgr._sessions[SESSION_ID].tool_calls["tc-1"].status == "in_progress"
@@ -279,7 +285,9 @@ class TestHandleStart:
         persona = make_persona()
         mgr.reset(SESSION_ID)
 
-        update = make_tool_call_start("tc-1", "Running command", "execute", raw_input={"command": "ls -la"})
+        update = make_tool_call_start(
+            "tc-1", "Running command", "execute", raw_input={"command": "ls -la"}
+        )
         mgr.handle_start(SESSION_ID, update, persona)
 
         tc = mgr._sessions[SESSION_ID].tool_calls["tc-1"]
@@ -294,7 +302,9 @@ class TestHandleStart:
             def __str__(self):
                 return "custom-input"
 
-        update = make_tool_call_start("tc-1", "Running command", "execute", raw_input=CustomObj())
+        update = make_tool_call_start(
+            "tc-1", "Running command", "execute", raw_input=CustomObj()
+        )
         mgr.handle_start(SESSION_ID, update, persona)
 
         tc = mgr._sessions[SESSION_ID].tool_calls["tc-1"]
@@ -324,8 +334,12 @@ class TestHandleStart:
         persona = make_persona(["msg-1"])
         mgr.reset(SESSION_ID)
 
-        mgr.handle_start(SESSION_ID, make_tool_call_start("tc-1", "read", "read"), persona)
-        mgr.handle_start(SESSION_ID, make_tool_call_start("tc-1", "Reading file.py", "read"), persona)
+        mgr.handle_start(
+            SESSION_ID, make_tool_call_start("tc-1", "read", "read"), persona
+        )
+        mgr.handle_start(
+            SESSION_ID, make_tool_call_start("tc-1", "Reading file.py", "read"), persona
+        )
 
         persona.chat.add_message.assert_called_once()  # only 1 message created
         assert mgr._sessions[SESSION_ID].tool_call_message_ids["tc-1"] == "msg-1"
@@ -342,7 +356,9 @@ class TestHandleStart:
         mgr.handle_start(SESSION_ID, make_tool_call_start("tc-1", "read"), persona)
         mgr.get_or_create_text_message(SESSION_ID, persona)
 
-        mgr.handle_start(SESSION_ID, make_tool_call_start("tc-1", "Reading file.py"), persona)
+        mgr.handle_start(
+            SESSION_ID, make_tool_call_start("tc-1", "Reading file.py"), persona
+        )
         # No new message created — tc-1 already had msg-tc
         assert persona.chat.add_message.call_count == 2  # msg-tc + msg-text only
 
@@ -368,11 +384,15 @@ class TestHandleProgress:
         mgr.reset(SESSION_ID)
 
         mgr.handle_progress(
-            SESSION_ID, make_tool_call_progress("tc-orphan", status="completed"), persona
+            SESSION_ID,
+            make_tool_call_progress("tc-orphan", status="completed"),
+            persona,
         )
 
         assert "tc-orphan" in mgr._sessions[SESSION_ID].tool_calls
-        assert mgr._sessions[SESSION_ID].tool_call_message_ids["tc-orphan"] == "msg-orphan"
+        assert (
+            mgr._sessions[SESSION_ID].tool_call_message_ids["tc-orphan"] == "msg-orphan"
+        )
         persona.chat.add_message.assert_called_once()
 
     def test_flushes_to_grouped_message(self):
@@ -427,7 +447,9 @@ class TestHandleProgress:
         mgr.reset(SESSION_ID)
 
         mgr.handle_progress(
-            SESSION_ID, make_tool_call_progress("tc-orphan", status="completed"), persona
+            SESSION_ID,
+            make_tool_call_progress("tc-orphan", status="completed"),
+            persona,
         )
 
         # Next text chunk must create a new message, not reuse the tool call's message
@@ -454,7 +476,9 @@ class TestHandleProgress:
         mgr.reset(SESSION_ID)
         mgr.handle_start(SESSION_ID, make_tool_call_start("tc-1"), persona)
 
-        update = make_tool_call_progress("tc-1", status="completed", raw_input={"command": "ls"})
+        update = make_tool_call_progress(
+            "tc-1", status="completed", raw_input={"command": "ls"}
+        )
         mgr.handle_progress(SESSION_ID, update, persona)
 
         tc = mgr._sessions[SESSION_ID].tool_calls["tc-1"]
@@ -686,8 +710,12 @@ class TestFullFlow:
         persona = make_persona(["msg-1"])
         mgr.reset(SESSION_ID)
 
-        mgr.handle_start(SESSION_ID, make_tool_call_start("tc-1", "Reading file.py", "read"), persona)
-        mgr.handle_progress(SESSION_ID, make_tool_call_progress("tc-1", status="completed"), persona)
+        mgr.handle_start(
+            SESSION_ID, make_tool_call_start("tc-1", "Reading file.py", "read"), persona
+        )
+        mgr.handle_progress(
+            SESSION_ID, make_tool_call_progress("tc-1", status="completed"), persona
+        )
 
         tc = mgr._sessions[SESSION_ID].tool_calls["tc-1"]
         assert tc.status == "completed"
@@ -699,8 +727,14 @@ class TestFullFlow:
         mgr.reset(SESSION_ID)
 
         for i in range(3):
-            mgr.handle_start(SESSION_ID, make_tool_call_start(f"tc-{i}", f"Task {i}"), persona)
-            mgr.handle_progress(SESSION_ID, make_tool_call_progress(f"tc-{i}", status="completed"), persona)
+            mgr.handle_start(
+                SESSION_ID, make_tool_call_start(f"tc-{i}", f"Task {i}"), persona
+            )
+            mgr.handle_progress(
+                SESSION_ID,
+                make_tool_call_progress(f"tc-{i}", status="completed"),
+                persona,
+            )
 
         assert persona.chat.add_message.call_count == 1
         assert len(mgr.get_all_message_ids(SESSION_ID)) == 1
