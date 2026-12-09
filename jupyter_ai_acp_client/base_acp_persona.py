@@ -225,13 +225,13 @@ class BaseAcpPersona(BasePersona):
         self.log.info(
             "Spawning ACP agent subprocess for '%s'.", self.__class__.__name__
         )
-        kwargs: dict[str, Any] = dict(
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=sys.stderr,
-            limit=50 * 1024 * 1024,
-            start_new_session=True,
-        )
+        kwargs: dict[str, Any] = {
+            "stdin": asyncio.subprocess.PIPE,
+            "stdout": asyncio.subprocess.PIPE,
+            "stderr": sys.stderr,
+            "limit": 50 * 1024 * 1024,
+            "start_new_session": True,
+        }
         if env is not None:
             kwargs["env"] = env
         process = await asyncio.create_subprocess_exec(*self._executable, **kwargs)

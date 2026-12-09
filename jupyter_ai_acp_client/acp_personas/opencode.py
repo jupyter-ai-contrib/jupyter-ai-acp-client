@@ -55,6 +55,7 @@ def _check_opencode() -> None:
             capture_output=True,
             text=True,
             timeout=5,
+            check=False,
         )
     except subprocess.TimeoutExpired:
         raise PersonaRequirementsUnmet(

@@ -44,6 +44,7 @@ def _check_pi() -> None:
             capture_output=True,
             text=True,
             timeout=5,
+            check=False,
             stdin=subprocess.DEVNULL,
         )
     except subprocess.TimeoutExpired:

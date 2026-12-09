@@ -261,7 +261,7 @@ class TestKiroModels:
 
 class TestKiroClientSession:
     async def test_create_session_captures_and_pushes_models(self):
-        client, conn = _kiro_client({"sessionId": "sess-9", "models": MODELS})
+        client, _conn = _kiro_client({"sessionId": "sess-9", "models": MODELS})
         persona = MagicMock()
         persona.get_chat_dir.return_value = "/tmp"
 
@@ -279,7 +279,7 @@ class TestKiroClientSession:
 
     async def test_load_session_rpc_keys_models_by_requested_id(self):
         # A session/load response carries no sessionId; key by the requested id.
-        client, conn = _kiro_client({"models": MODELS})
+        client, _conn = _kiro_client({"models": MODELS})
         persona = MagicMock()
         persona.get_chat_dir.return_value = "/tmp"
 
@@ -290,7 +290,7 @@ class TestKiroClientSession:
         assert client._personas_by_session["sess-9"] is persona
 
     async def test_session_without_models_pushes_none(self):
-        client, conn = _kiro_client({"sessionId": "sess-9", "modes": None})
+        client, _conn = _kiro_client({"sessionId": "sess-9", "modes": None})
         persona = MagicMock()
         persona.get_chat_dir.return_value = "/tmp"
 
@@ -302,7 +302,7 @@ class TestKiroClientSession:
         # The client backs any BaseAcpPersona, not just KiroAcpPersona. A persona
         # that doesn't surface a model picker (e.g. the usage-only E2E fixture)
         # has no `set_kiro_models`; the client must not require it.
-        client, conn = _kiro_client({"sessionId": "sess-9", "models": MODELS})
+        client, _conn = _kiro_client({"sessionId": "sess-9", "models": MODELS})
 
         class _NoModelSetter:
             def get_chat_dir(self):
@@ -686,7 +686,7 @@ class TestKiroPersonaModelConfig:
     def test_no_kiro_models_yields_empty_model(self):
         persona = _kiro_persona()
 
-        model, settings = persona._build_awareness_config()
+        model, _settings = persona._build_awareness_config()
 
         assert model.current is None
         assert model.options == []

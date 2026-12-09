@@ -34,9 +34,8 @@ class JaiAcpClientExtension(ExtensionApp):
             )
             self.log.info("Registered ACP event schema and listener with EventLogger.")
         except Exception:
-            self.log.error(
-                "Failed to register ACP event schema or listener with EventLogger.",
-                exc_info=True,
+            self.log.exception(
+                "Failed to register ACP event schema or listener with EventLogger."
             )
 
     async def stop_extension(self):

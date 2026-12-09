@@ -4,6 +4,7 @@ import platform
 import re
 import shutil
 import subprocess
+from pathlib import Path
 from typing import ClassVar
 
 from jupyter_ai_persona_manager import (
@@ -27,7 +28,11 @@ if shutil.which("kiro-cli") is None:
 # Raise `PersonaRequirementsUnmet` if `kiro-cli<1.25.0`
 try:
     result = subprocess.run(
-        ["kiro-cli", "--version"], capture_output=True, text=True, timeout=5
+        ["kiro-cli", "--version"],
+        capture_output=True,
+        text=True,
+        timeout=5,
+        check=False,
     )
 
     # Check for non-zero exit code
@@ -73,6 +78,15 @@ except FileNotFoundError:
     raise PersonaRequirementsUnmet(
         "kiro-cli command not found. Please ensure kiro-cli is properly installed."
     )
+
+
+def _is_wsl() -> bool:
+    """Return whether this is running under Windows Subsystem for Linux."""
+    try:
+        release = Path("/proc/sys/kernel/osrelease").read_text().lower()
+    except (OSError, UnicodeDecodeError):
+        return False
+    return any(x in release for x in ["microsoft", "wsl"])
 
 
 class KiroAcpPersona(BaseAcpPersona):
@@ -209,12 +223,8 @@ class KiroAcpPersona(BaseAcpPersona):
                 return True
 
             # Check WSL
-            try:
-                with open("/proc/sys/kernel/osrelease", "r") as f:
-                    if any(x in f.read().lower() for x in ["microsoft", "wsl"]):
-                        return not shutil.which("wslview")
-            except:
-                pass
+            if _is_wsl():
+                return not shutil.which("wslview")
 
             # Check xdg-open
             return not shutil.which("xdg-open")

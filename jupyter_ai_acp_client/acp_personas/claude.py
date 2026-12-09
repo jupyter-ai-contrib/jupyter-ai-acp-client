@@ -74,7 +74,7 @@ class ClaudeAcpPersona(BaseAcpPersona):
                 self.log.info("[Claude] User is not logged in.")
                 await self.handle_message_no_auth(message)
             else:
-                raise e
+                raise
 
     async def handle_message_no_auth(self, message: Message | None = None) -> None:
         await super().handle_message_no_auth(message)

@@ -79,9 +79,11 @@ class TestCheckOpencode:
     """Tests for _check_opencode() version guard."""
 
     def test_not_installed(self):
-        with patch("shutil.which", return_value=None):
-            with pytest.raises(PersonaRequirementsUnmet, match="requires `opencode`"):
-                _check_opencode()
+        with (
+            patch("shutil.which", return_value=None),
+            pytest.raises(PersonaRequirementsUnmet, match="requires `opencode`"),
+        ):
+            _check_opencode()
 
     def test_valid_version(self):
         with (
@@ -101,21 +103,17 @@ class TestCheckOpencode:
         with (
             patch("shutil.which", return_value="/usr/bin/opencode"),
             patch("subprocess.run", return_value=_mock_result("opencode v0.9.0")),
+            pytest.raises(PersonaRequirementsUnmet, match="Please upgrade opencode"),
         ):
-            with pytest.raises(
-                PersonaRequirementsUnmet, match="Please upgrade opencode"
-            ):
-                _check_opencode()
+            _check_opencode()
 
     def test_too_new_version_says_downgrade(self):
         with (
             patch("shutil.which", return_value="/usr/bin/opencode"),
             patch("subprocess.run", return_value=_mock_result("opencode v3.0.0")),
+            pytest.raises(PersonaRequirementsUnmet, match="Please downgrade opencode"),
         ):
-            with pytest.raises(
-                PersonaRequirementsUnmet, match="Please downgrade opencode"
-            ):
-                _check_opencode()
+            _check_opencode()
 
 
 class TestHasUserConfig:

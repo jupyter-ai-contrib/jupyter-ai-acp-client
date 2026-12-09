@@ -17,7 +17,11 @@ if shutil.which("kilo") is None:
 # Raise `PersonaRequirementsUnmet` if `kilo<7.0.0`
 try:
     result = subprocess.run(
-        ["kilo", "acp", "--version"], capture_output=True, text=True, timeout=5
+        ["kilo", "acp", "--version"],
+        capture_output=True,
+        text=True,
+        timeout=5,
+        check=False,
     )
 
     # Check for non-zero exit code

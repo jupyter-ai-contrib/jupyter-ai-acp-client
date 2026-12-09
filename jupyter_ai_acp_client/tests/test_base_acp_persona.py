@@ -540,7 +540,7 @@ class TestResumeAfterAuth:
 
     async def test_no_resume_when_not_initially_unauthenticated(self):
         """No resume prompt when the user was authenticated from the start."""
-        persona, client = _make_session_init_persona(existing_session_id=None)
+        persona, _client = _make_session_init_persona(existing_session_id=None)
         persona._was_initially_unauthenticated = False
         persona._resume_after_auth = AsyncMock()
 
@@ -716,7 +716,7 @@ class TestPrepareLifecycle:
 
     async def test_prepare_emits_engagement(self):
         """prepare() emits the 'tried' engagement funnel event."""
-        cls, persona = _make_lazy_persona()
+        _cls, persona = _make_lazy_persona()
 
         await persona.prepare()
 
@@ -763,7 +763,7 @@ class TestPrepareConcurrencyAndRetry:
             calls.append(1)
             return "subprocess"
 
-        cls, persona = _make_lazy_persona(subprocess_impl=counting_subprocess)
+        _cls, persona = _make_lazy_persona(subprocess_impl=counting_subprocess)
 
         await asyncio.gather(*[persona.prepare() for _ in range(5)])
         # Let the (single) subprocess task actually run.
@@ -808,7 +808,7 @@ class TestPrepareConcurrencyAndRetry:
                 raise RuntimeError("spawn boom")
             return "subprocess"
 
-        cls, persona = _make_lazy_persona(subprocess_impl=flaky_subprocess)
+        _cls, persona = _make_lazy_persona(subprocess_impl=flaky_subprocess)
 
         # prepare() awaits startup, so the spawn failure propagates out of it.
         with pytest.raises(RuntimeError, match="spawn boom"):
@@ -842,7 +842,7 @@ class TestPrepareConcurrencyAndRetry:
     async def test_engagement_re_emits_only_after_reset(self):
         """A successful prepare() emits engagement once even across retries of a
         failed startup (engagement is per-instance, emitted on first call)."""
-        cls, persona = _make_lazy_persona()
+        _cls, persona = _make_lazy_persona()
         await persona.prepare()
         await persona.prepare()
         ops = [
@@ -893,7 +893,7 @@ class TestFunnelEvents:
         assert "acp_requirements_met" in emitted
 
     async def test_login_and_success_emitted_on_successful_prepare(self):
-        cls, persona = _make_lazy_persona()
+        _cls, persona = _make_lazy_persona()
 
         await persona.prepare()
 
@@ -905,7 +905,7 @@ class TestFunnelEvents:
         assert "acp_success" in ops
 
     async def test_login_failure_and_no_success_when_unauthenticated(self):
-        cls, persona = _make_lazy_persona()
+        _cls, persona = _make_lazy_persona()
         persona.auth.assert_auth = AsyncMock(side_effect=PersonaNotAuthenticated())
 
         with pytest.raises(PersonaNotAuthenticated):
@@ -934,7 +934,7 @@ class TestUnauthenticated:
     """
 
     async def test_prepare_raises_and_creates_no_session_when_unauthed(self):
-        cls, persona = _make_lazy_persona()
+        _cls, persona = _make_lazy_persona()
         persona.auth.assert_auth = AsyncMock(side_effect=PersonaNotAuthenticated())
 
         with pytest.raises(PersonaNotAuthenticated):
@@ -958,7 +958,7 @@ class TestUnauthenticated:
         assert persona._client_session_future is not None
 
     async def test_handle_message_no_auth_sets_resume_flag_and_starts_poll(self):
-        cls, persona = _make_lazy_persona()
+        _cls, persona = _make_lazy_persona()
         persona._was_initially_unauthenticated = False
 
         await BaseAcpPersona.handle_message_no_auth(persona, None)

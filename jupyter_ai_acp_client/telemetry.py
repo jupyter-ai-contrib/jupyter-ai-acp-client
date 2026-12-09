@@ -58,9 +58,7 @@ def register_telemetry_schemas(event_logger: EventLogger) -> None:
     try:
         event_logger.register_event_schema(ACP_TELEMETRY_SCHEMA)
     except Exception:
-        logger.error(
-            "Failed to register ACP event schema with EventLogger.", exc_info=True
-        )
+        logger.exception("Failed to register ACP event schema with EventLogger.")
 
 
 def emit_event(

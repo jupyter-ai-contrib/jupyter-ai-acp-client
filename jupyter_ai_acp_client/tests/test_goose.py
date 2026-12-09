@@ -104,11 +104,11 @@ class TestCheckGoose:
     """Tests for _check_goose() version guard."""
 
     def test_not_installed(self):
-        with patch("shutil.which", return_value=None):
-            with pytest.raises(
-                PersonaRequirementsUnmet, match="requires the Goose CLI"
-            ):
-                _check_goose()
+        with (
+            patch("shutil.which", return_value=None),
+            pytest.raises(PersonaRequirementsUnmet, match="requires the Goose CLI"),
+        ):
+            _check_goose()
 
     def test_valid_version(self):
         with (
@@ -121,9 +121,9 @@ class TestCheckGoose:
         with (
             patch("shutil.which", return_value="/usr/bin/goose"),
             patch("subprocess.run", return_value=_mock_result("goose 1.7.0")),
+            pytest.raises(PersonaRequirementsUnmet, match=">=1.8.0"),
         ):
-            with pytest.raises(PersonaRequirementsUnmet, match=">=1.8.0"):
-                _check_goose()
+            _check_goose()
 
     def test_exact_minimum_version(self):
         with (
@@ -136,6 +136,6 @@ class TestCheckGoose:
         with (
             patch("shutil.which", return_value="/usr/bin/goose"),
             patch("subprocess.run", return_value=_mock_result("goose 2.0.0")),
+            pytest.raises(PersonaRequirementsUnmet, match=">=1.8.0,<2"),
         ):
-            with pytest.raises(PersonaRequirementsUnmet, match=">=1.8.0,<2"):
-                _check_goose()
+            _check_goose()

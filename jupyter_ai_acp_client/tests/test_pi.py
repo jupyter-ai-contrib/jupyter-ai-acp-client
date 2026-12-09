@@ -85,9 +85,11 @@ def _check_pi_with(result=None, side_effect=None) -> None:
 class TestCheckPi:
     def test_adapter_not_installed(self):
         which = lambda name: None if name == "pi-acp" else "/usr/bin/pi"
-        with patch("shutil.which", side_effect=which):
-            with pytest.raises(PersonaRequirementsUnmet, match="npm install -g pi-acp"):
-                _check_pi()
+        with (
+            patch("shutil.which", side_effect=which),
+            pytest.raises(PersonaRequirementsUnmet, match="npm install -g pi-acp"),
+        ):
+            _check_pi()
 
     def test_pi_not_installed(self):
         which = lambda name: None if name == "pi" else "/usr/bin/pi-acp"
