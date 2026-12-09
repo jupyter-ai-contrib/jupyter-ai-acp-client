@@ -22,7 +22,7 @@ from jupyter_ai_persona_manager import (
     BasePersona,
     ModelConfiguration,
     ModelOption,
-    PersonaAuthManager,
+    PersonaAuthSpec,
     PersonaNotAuthenticated,
     SettingConfiguration,
     SettingOption,
@@ -168,9 +168,13 @@ class BaseAcpPersona(BasePersona):
     """
 
     def __init__(self, *args, executable: list[str], **kwargs):
-        super().__init__(*args, **kwargs)
-
-        self.auth = PersonaAuthManager(parent=self, check_auth_fn=self.is_authed)
+        # BasePersona builds `self.auth` from this spec, so `prepare()` and the
+        # resume-after-sign-in poll use this persona's `is_authed()`.
+        super().__init__(
+            *args,
+            auth_spec=PersonaAuthSpec(check_auth_fn=self.is_authed),
+            **kwargs,
+        )
 
         self._executable = executable
         self._pending_session_recovery_context: bool = False
