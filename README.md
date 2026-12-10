@@ -130,26 +130,33 @@ these controls, set `hidden_config_options` in your Jupyter server
 configuration, for example, in `jupyter_server_config.py`:
 
 ```python
-# Hide the mode and the effort level for all ACP personas.
+# Categories: hide the mode and the effort level for all ACP personas.
 c.BaseAcpPersona.hidden_config_options = ["mode", "thought_level"]
 
-# Claude: also hide the "fast" option. extend() keeps the entries above;
-# an assignment replaces them.
+# Option ID: also hide the "fast" option of Claude. extend() keeps the entries
+# above; an assignment replaces them.
 c.ClaudeAcpPersona.hidden_config_options.extend(["fast"])
 ```
 
-Each entry is an option ID or an option category:
+Each option has an ID, and it can have a category. Each agent selects the IDs
+of its options, so an ID is specific to one agent. The categories are the same
+for all agents, because ACP defines them: `model`, `mode`, `thought_level`, and
+`model_config`. Each entry in `hidden_config_options` is a category or an ID:
 
-- An option ID, for example, `effort`, matches one option. IDs are specific to
-  each agent, so set them on a persona class.
-- A category matches all options in that category, for all agents: `model`,
-  `mode`, `thought_level`, or `model_config`. `mode` and `model` also hide the
-  modes and models that an agent exposes without a config option, such as ACP
-  session modes and the Kiro model list.
+- A category hides all the options in that category. Use a category to hide the
+  same type of option for all agents. `mode` and `model` also hide the modes
+  and models that an agent exposes without a config option, such as ACP session
+  modes and the Kiro model list.
+- An ID hides one option. Use an ID to hide only one option of a category, or
+  an option that has no category. Set an ID on a persona class, because other
+  agents use different IDs.
 
 To find the IDs and the categories of the options of an agent, start the server
 with `--debug`, start a chat with the persona, and look for the
-`ACP config options of '<persona class>'` lines in the server log.
+`ACP config options of '<persona class>'` lines in the server log. These lines
+show each option as `ID (category)`, for example, `thinking (thought_level)`.
+`(None)` shows an option without a category, or with a category that ACP does
+not define. To hide such an option, use its ID.
 
 Hiding an option does not set or lock its value. The agent keeps its current
 value and can change it, for example, Claude Code when it enters plan mode. The
