@@ -81,10 +81,10 @@ class BaseAcpPersona(BasePersona):
         Unicode(),
         default_value=[],
         help="""
-        ACP session options to hide from the chat input toolbar. Each entry is an
-        option ID, which is specific to an agent (for example, "effort"), or an
-        ACP category ("model", "mode", "thought_level", or "model_config"). This
-        does not set or lock values.
+        Agent options to hide from the chat input toolbar. Each entry is a category
+        that ACP defines for all agents ("model", "mode", "thought_level", or
+        "model_config"), or an option ID that is specific to one agent (for example,
+        "effort"). Hiding an option does not set or lock its value.
         """,
     ).tag(config=True)
 
