@@ -9,8 +9,9 @@ directly as `BaseAcpPersona.<method>(persona, ...)`.
 """
 
 import logging
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, call
 
+import pytest
 from acp.schema import (
     Cost,
     SessionConfigOptionBoolean,
@@ -18,10 +19,13 @@ from acp.schema import (
     SessionConfigSelectGroup,
     SessionConfigSelectOption,
     SessionMode,
+    SessionModeState,
     Usage,
     UsageUpdate,
 )
 from jupyter_ai_persona_manager.persona_events import PersonaSessionState
+from jupyterlab_chat.models import Message
+from traitlets.config import Config
 
 from jupyter_ai_acp_client.base_acp_persona import MODE_CONTROL_ID, BaseAcpPersona
 
@@ -74,6 +78,7 @@ def _awareness_persona(
     config_options=None,
     context=None,
     session_usage=None,
+    hidden=None,
 ):
     """A real `BaseAcpPersona` built without `__init__`, carrying the raw ACP
     state the awareness mapping reads plus a real awareness state to broadcast
@@ -83,7 +88,7 @@ def _awareness_persona(
     ACP), so there is no dedicated model state to seed — pass a `category="model"`
     select in `config_options`. `modes`/`current_mode` seed the dedicated
     `session/set_mode` state; a `category="mode"` config option is the other
-    (preferred) way to advertise a mode."""
+    (preferred) way to advertise a mode. `hidden` sets `hidden_config_options`."""
 
     class _Concrete(BaseAcpPersona):
         @property
@@ -99,6 +104,8 @@ def _awareness_persona(
     persona._acp_config_options = config_options or []
     persona._acp_context_usage = context
     persona._acp_session_usage = session_usage
+    if hidden is not None:
+        persona.hidden_config_options = hidden
     return persona
 
 
@@ -514,3 +521,189 @@ class TestUpdateSettings:
         await BaseAcpPersona.update_settings(persona, {"allow_all": "true"})
 
         persona.set_acp_config_option.assert_awaited_once_with("allow_all", True)
+
+
+_PLAN_CODE = [SessionMode(id="plan", name="Plan"), SessionMode(id="code", name="Code")]
+
+
+class TestHiddenConfigOptions:
+    """
+    `hidden_config_options` removes options from the awareness config, and the
+    persona ignores user changes to them.
+    """
+
+    @pytest.mark.parametrize(
+        "options, modes, hidden, shown",
+        [
+            pytest.param(
+                [
+                    _select_option("effort", "high", ["low", "high"]),
+                    _select_option("verbosity", "low", ["low", "high"]),
+                ],
+                None,
+                ["effort"],
+                ([], [], ["verbosity"]),
+                id="by-id",
+            ),
+            pytest.param(
+                [
+                    _select_option(
+                        "effort", "high", ["low", "high"], category="thought_level"
+                    ),
+                    _select_option("verbosity", "low", ["low", "high"]),
+                ],
+                None,
+                ["thought_level"],
+                ([], [], ["verbosity"]),
+                id="by-category",
+            ),
+            pytest.param(
+                [
+                    _select_option("main", "opus", ["opus"], category="model"),
+                    _select_option("small", "haiku", ["haiku"], category="model"),
+                ],
+                None,
+                ["model"],
+                ([], [], []),
+                id="category-hides-every-option",
+            ),
+            pytest.param([], _PLAN_CODE, ["mode"], ([], [], []), id="session-modes"),
+            pytest.param(
+                [_select_option("mode_cfg", "ask", ["ask", "code"], category="mode")],
+                _PLAN_CODE,
+                ["mode_cfg"],
+                ([], [], []),
+                id="mode-option-without-session-mode-fallback",
+            ),
+        ],
+    )
+    def test_hidden_options_are_not_shown(self, options, modes, hidden, shown):
+        persona = _awareness_persona(
+            config_options=options,
+            modes=modes,
+            current_mode="plan" if modes else None,
+            hidden=hidden,
+        )
+
+        model, settings = persona._build_awareness_config()
+
+        assert (
+            [o.id for o in model.options],
+            [s.id for s in model.settings],
+            [s.id for s in settings],
+        ) == shown
+
+    def test_set_for_all_personas_or_one(self):
+        class OnePersona(BaseAcpPersona):
+            @property
+            def defaults(self):  # pragma: no cover - never called
+                return None
+
+        class OtherPersona(OnePersona):
+            pass
+
+        config = Config()
+        config.BaseAcpPersona.hidden_config_options = ["mode"]
+        config.OtherPersona.hidden_config_options = ["effort"]
+        personas = [cls.__new__(cls) for cls in (OnePersona, OtherPersona)]
+        for persona in personas:
+            persona.config = config
+
+        assert [p.hidden_config_options for p in personas] == [["mode"], ["effort"]]
+
+    async def test_message_changes_to_hidden_options_are_ignored(self):
+        persona = _awareness_persona(
+            config_options=[
+                _select_option("model", "opus", ["opus", "haiku"], category="model"),
+                _select_option(
+                    "context", "small", ["small", "large"], category="model_config"
+                ),
+                _select_option(
+                    "speed", "fast", ["fast", "slow"], category="model_config"
+                ),
+                _select_option(
+                    "effort", "high", ["low", "high"], category="thought_level"
+                ),
+                _select_option("verbosity", "low", ["low", "high"]),
+            ],
+            modes=_PLAN_CODE,
+            current_mode="plan",
+            hidden=["model", "context", "thought_level", "mode", "fast"],
+        )
+        persona._sync_awareness_config()
+        persona.set_acp_config_option = AsyncMock()
+        persona.set_acp_mode = AsyncMock()
+        # A stale toolbar sends its last selections with every message.
+        message = Message(
+            id="msg",
+            body="hello",
+            time=0.0,
+            sender="user",
+            metadata={
+                "model": {
+                    "id": "haiku",
+                    "settings": {"context": "large", "speed": "slow"},
+                },
+                "settings": {
+                    "effort": "low",
+                    MODE_CONTROL_ID: "code",
+                    "verbosity": "high",
+                    # Hidden, and not exposed by the agent right now.
+                    "fast": "true",
+                },
+            },
+        )
+
+        await persona.apply_specs_in_message(message)
+
+        assert persona.set_acp_config_option.await_args_list == [
+            call("speed", "slow"),
+            call("verbosity", "high"),
+        ]
+        persona.set_acp_mode.assert_not_awaited()
+        assert persona.get_model() is None
+        assert persona.get_model_settings() == {"speed": "slow"}
+        assert persona.get_settings() == {"verbosity": "high"}
+
+    @pytest.mark.parametrize(
+        "hidden, mode_calls, config_calls",
+        [
+            (
+                [],
+                [call("code", "new-session")],
+                [
+                    call("effort", "low", "new-session"),
+                    call("verbosity", "high", "new-session"),
+                ],
+            ),
+            (["mode", "effort"], [], [call("verbosity", "high", "new-session")]),
+        ],
+    )
+    async def test_new_session_reapplies_only_visible_stored_choices(
+        self, hidden, mode_calls, config_calls
+    ):
+        persona = _awareness_persona(hidden=hidden)
+        persona.chat.get_metadata.return_value = {
+            "acp_modes": {persona.id: "code"},
+            "acp_config_options": {persona.id: {"effort": "low", "verbosity": "high"}},
+        }
+        client = MagicMock()
+        client.create_session = AsyncMock(
+            return_value=MagicMock(
+                session_id="new-session",
+                modes=SessionModeState(
+                    available_modes=_PLAN_CODE, current_mode_id="plan"
+                ),
+                config_options=[
+                    _select_option("effort", "high", ["low", "high"]),
+                    _select_option("verbosity", "low", ["low", "high"]),
+                ],
+            )
+        )
+        client.set_session_mode = AsyncMock()
+        client.set_config_option = AsyncMock()
+
+        await BaseAcpPersona._create_session(persona, client)
+
+        assert client.set_session_mode.await_args_list == mode_calls
+        assert client.set_config_option.await_args_list == config_calls

@@ -120,10 +120,10 @@ class KiroAcpPersona(BaseAcpPersona):
         Build the awareness config as the base does, then fill the model picker
         from Kiro's legacy `models` payload when no ACP config option advertised
         one (Kiro's normal case). A genuine `"model"`-category config option, if
-        the agent ever sends one, still wins.
+        the agent ever sends one, still wins. A hidden model picker stays hidden.
         """
         model, general_settings = super()._build_awareness_config()
-        if not model.options and self._kiro_models:
+        if not model.options and self._kiro_models and not self._is_model_hidden():
             model.current = self._kiro_models.current_model_id
             model.options = [
                 ModelOption(

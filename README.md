@@ -101,6 +101,71 @@ To remove the extension, execute:
 pip uninstall jupyter_ai_acp_client
 ```
 
+## Configuration
+
+### Hide options from the chat input toolbar
+
+ACP agents expose config options, such as the model, the mode, or the effort
+level. The chat input toolbar shows a control for each one. To hide some of
+these controls, set `hidden_config_options` in your Jupyter server
+configuration, for example in `jupyter_server_config.py`:
+
+```python
+# Categories: hide the mode and the effort level for all ACP personas.
+c.BaseAcpPersona.hidden_config_options = ["mode", "thought_level"]
+
+# Option ID: also hide the "fast" option of Claude. extend() keeps the entries
+# above, and an assignment replaces them.
+c.ClaudeAcpPersona.hidden_config_options.extend(["fast"])
+```
+
+`BaseAcpPersona` applies to all ACP personas. To change one agent only, use its
+persona class: `ClaudeAcpPersona`, `CodexAcpPersona`, `CopilotAcpPersona`,
+`GooseAcpPersona`, `KiloAcpPersona`, `KiroAcpPersona`, `MistralVibeAcpPersona`,
+`OpenCodeAcpPersona`, or `PiAcpPersona`. A custom persona that extends
+`BaseAcpPersona` accepts the setting under its own class name.
+
+Each entry is a category or an option ID:
+
+- **Category**: ACP defines the categories, so they are the same for all
+  agents. The supported categories are `model`, `mode`, `thought_level`, and
+  `model_config`. A category hides every option in it. `mode` and `model` also
+  hide the modes and models that an agent exposes without a config option, such
+  as ACP session modes and the Kiro model list.
+- **Option ID**: each agent chooses its own IDs, so an ID is specific to one
+  agent. For example, Claude has `fast` and `effort`, and Mistral Vibe has
+  `thinking`. An ID hides exactly one option. Because other agents use other
+  IDs, set an ID on a persona class.
+
+Some options have no category, or a category that is not in this list. For
+example, old versions of Mistral Vibe use `thinking` as a category. You can hide
+these options only by their ID.
+
+#### Find the option IDs and categories of an agent
+
+1. Start the server with `--debug`, for example `jupyter lab --debug`.
+2. Start a chat with the persona.
+3. In the server log, find the lines that contain
+   `ACP config options of '<persona class>'`.
+
+These lines show each option as `ID (category)`, for example
+`thinking (thought_level)`. `(None)` marks an option that you can hide only by
+its ID.
+
+#### What hiding does and does not do
+
+- Hiding does not set or lock the value. The agent keeps its current value and
+  can still change it, for example when Claude Code enters plan mode.
+- The server ignores a change to a hidden option that comes with a chat message,
+  for example from a browser tab that was open before you hid the option.
+- When a new session starts, the server does not re-apply a value that a user
+  selected before you hid the option.
+- Requests to the `/api/ai/message` endpoint do not use this setting.
+
+This setting is not a security control. To limit what an agent can do, use the
+settings of the agent, for example the
+[Claude Code managed settings](https://code.claude.com/docs/en/managed-settings).
+
 ## Troubleshoot
 
 If you are seeing the frontend extension, but it is not working, check
