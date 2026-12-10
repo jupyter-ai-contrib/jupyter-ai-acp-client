@@ -82,28 +82,6 @@ Currently, this package provides 9 personas:
   - auth via `/login` in `pi`, or a provider API key such as `ANTHROPIC_API_KEY`
   - `pi-acp` does not pass MCP servers to Pi: run `pi mcp add jupyter -- jupyter-server-mcp-proxy` to give Pi the Jupyter notebook tools
 
-## Dependencies
-
-**Required**:
-
-- JupyterLab >= 4.0.0
-- `jupyter-ai-persona-manager>=0.2.2a0`
-- `jupyterlab-chat>=0.25.0`
-- `jupyter-chat-components>=0.7.0,<0.8.0`
-- `agent_client_protocol`
-
-**Optional**
-
-- `claude-agent-acp` (enables `@Claude`)
-- `kilo` CLI (enables `@Kilo`)
-- `kiro-cli` (enables `@Kiro`)
-- `mistral-vibe` (enables `@Mistral-Vibe` via the `vibe-acp` command)
-- `opencode` v1.0.0+ (enables `@OpenCode`)
-- `codex-acp` (enables `@Codex`)
-- `copilot` CLI with ACP support (enables `@Copilot`)
-- `goose` v1.8.0+ (enables `@Goose`)
-- `pi` v1.0.0+ and `pi-acp` v0.0.29+ (enables `@Pi`)
-
 ## Install
 
 To install the extension, execute:
@@ -111,6 +89,9 @@ To install the extension, execute:
 ```bash
 pip install jupyter_ai_acp_client
 ```
+
+This installs the required Python packages. The extension requires JupyterLab 4.
+Each persona also needs its agent CLI: see the list of personas above.
 
 ## Uninstall
 
