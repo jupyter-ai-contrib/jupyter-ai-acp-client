@@ -446,6 +446,38 @@ class TestLoadSessionCleanup:
         assert "stale-session-id" not in client._loading_sessions
 
 
+class TestReadTextFileLines:
+    """read_text_file counts lines by "\n" only, like editors and agents do."""
+
+    async def test_line_and_limit_ignore_other_line_separators(self, tmp_path):
+        client, _, _ = _make_client_and_persona()
+        path = tmp_path / "module.py"
+        path.write_text("a = 1\n\x0c\nb = 'x\u2028y'\nc = 3\n", encoding="utf-8")
+
+        result = await client.read_text_file(
+            path=str(path), session_id=SESSION_ID, line=3, limit=1
+        )
+        assert result.content == "b = 'x\u2028y'\n"
+
+        result = await client.read_text_file(
+            path=str(path), session_id=SESSION_ID, line=4
+        )
+        assert result.content == "c = 3\n"
+
+    async def test_last_line_without_newline_is_kept(self, tmp_path):
+        client, _, _ = _make_client_and_persona()
+        path = tmp_path / "notes.txt"
+        path.write_text("one\ntwo", encoding="utf-8")
+
+        result = await client.read_text_file(
+            path=str(path), session_id=SESSION_ID, line=2
+        )
+        assert result.content == "two"
+
+        result = await client.read_text_file(path=str(path), session_id=SESSION_ID)
+        assert result.content == "one\ntwo"
+
+
 class TestWriteTextFileNotebookGuard:
     """write_text_file refuses direct writes to .ipynb files (notebooks must be
     edited via the notebook MCP tools), while other files write normally."""

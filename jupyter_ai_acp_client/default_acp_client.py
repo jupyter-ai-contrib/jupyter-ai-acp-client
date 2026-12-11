@@ -734,7 +734,11 @@ class JaiAcpClient(Client):
         except OSError as e:
             raise RequestError.internal_error({"path": path, "error": str(e)})
 
-        lines = text.splitlines(keepends=True)
+        # Split on "\n" only. `str.splitlines` also breaks on form feeds,
+        # vertical tabs, U+2028 and other separators, which would shift every
+        # later line number away from what editors and the agent count.
+        lines = text.split("\n")
+        lines = [ln + "\n" for ln in lines[:-1]] + ([lines[-1]] if lines[-1] else [])
 
         # line is 1-indexed; default to line 1 if not specified
         start_index = (line - 1) if line is not None else 0
