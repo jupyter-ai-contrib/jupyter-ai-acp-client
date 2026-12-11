@@ -464,6 +464,19 @@ class TestWriteTextFileNotebookGuard:
         # The notebook file must not have been created.
         assert not (tmp_path / "analysis.ipynb").exists()
 
+    async def test_write_to_notebook_with_uppercase_suffix_is_rejected(self, tmp_path):
+        client, _, _ = _make_client_and_persona()
+        for name in ("Analysis.IPYNB", "analysis.Ipynb"):
+            with pytest.raises(RequestError) as exc_info:
+                await client.write_text_file(
+                    content='{"cells": []}',
+                    path=str(tmp_path / name),
+                    session_id=SESSION_ID,
+                )
+
+            assert exc_info.value.code == -32602  # invalid_params
+            assert not (tmp_path / name).exists()
+
     async def test_write_to_non_notebook_still_succeeds(self, tmp_path):
         client, _, _ = _make_client_and_persona()
         txt_path = tmp_path / "notes.txt"
