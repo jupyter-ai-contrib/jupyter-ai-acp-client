@@ -335,7 +335,9 @@ def update_tool_call_from_progress(
         return
 
     tc = tool_calls[tool_call_id]
-    if title is not None:
+    # An empty title carries no new information; keep the current one rather
+    # than blanking the tool call's label in the chat.
+    if title:
         tc.title = _shorten_title(title)
     if kind is not None:
         tc.kind = kind

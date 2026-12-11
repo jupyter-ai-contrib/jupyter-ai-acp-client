@@ -201,6 +201,25 @@ class TestUpdateToolCallFromProgress:
         assert tc.title == "Read file.py (42 lines)"
         assert tc.status == "completed"
 
+    def test_empty_title_keeps_existing_title(self):
+        tool_calls = {
+            "tc-1": ToolCallState(
+                tool_call_id="tc-1",
+                title="Read file.py",
+                kind="read",
+                status="in_progress",
+            )
+        }
+        update_tool_call_from_progress(
+            tool_calls,
+            tool_call_id="tc-1",
+            title="",
+            status="completed",
+        )
+        tc = tool_calls["tc-1"]
+        assert tc.title == "Read file.py"
+        assert tc.status == "completed"
+
     def test_creates_if_not_exists(self):
         tool_calls = {}
         update_tool_call_from_progress(
