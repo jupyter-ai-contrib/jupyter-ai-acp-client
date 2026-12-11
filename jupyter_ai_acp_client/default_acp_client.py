@@ -667,8 +667,10 @@ class JaiAcpClient(Client):
 
         file_path = Path(path)
 
-        # Block direct notebook writes.
-        if file_path.suffix == ".ipynb":
+        # Block direct notebook writes. Compare the suffix case-insensitively:
+        # on macOS and Windows, "Analysis.IPYNB" is the same file as
+        # "analysis.ipynb".
+        if file_path.suffix.lower() == ".ipynb":
             raise RequestError.invalid_params(
                 {
                     "path": (
