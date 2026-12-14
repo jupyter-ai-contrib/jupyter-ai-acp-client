@@ -17,10 +17,11 @@ server config exports, so this file works regardless of where it is copied.
 import os
 import sys
 
-import jupyter_ai_acp_client
-from jupyter_ai_acp_client.base_acp_persona import BaseAcpPersona
 from jupyter_ai_persona_manager import PersonaDefaults
 from jupyterlab_chat.models import Message
+
+import jupyter_ai_acp_client
+from jupyter_ai_acp_client.base_acp_persona import BaseAcpPersona
 
 _AGENTS_DIR = os.environ["JAI_TEST_AGENTS_DIR"]
 _AGENT_SCRIPT = os.path.join(_AGENTS_DIR, "echo_config_agent.py")
@@ -34,9 +35,7 @@ class EchoConfigTestPersona(BaseAcpPersona):
     """Test-only ACP persona that echoes its config options as YAML."""
 
     def __init__(self, *args, **kwargs):
-        super().__init__(
-            *args, executable=[sys.executable, _AGENT_SCRIPT], **kwargs
-        )
+        super().__init__(*args, executable=[sys.executable, _AGENT_SCRIPT], **kwargs)
 
     @property
     def defaults(self) -> PersonaDefaults:

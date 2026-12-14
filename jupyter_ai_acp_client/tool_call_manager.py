@@ -1,12 +1,14 @@
 from dataclasses import dataclass, field
-from typing import Optional
 
 from acp.schema import ToolCallProgress, ToolCallStart
 from jupyter_ai_persona_manager import BasePersona
-from jupyterlab_chat.models import NewMessage
+from jupyterlab_chat.models import MimeModel, NewMessage
 
 from .tool_call_renderer import (
+    CHAT_COMPONENTS_MIME_TYPE,
+    GROUPED_TOOL_CALLS_COMPONENT,
     ToolCallState,
+    build_grouped_tool_calls_metadata,
     ensure_serializable,
     extract_diffs,
     update_tool_call_from_progress,
@@ -19,7 +21,7 @@ class SessionState:
     """Bundles per-session tool call state."""
 
     tool_calls: dict[str, ToolCallState] = field(default_factory=dict)
-    current_message_id: Optional[str] = None
+    current_message_id: str | None = None
     # Maps tool_call_id → message_id for targeted progress updates
     tool_call_message_ids: dict[str, str] = field(default_factory=dict)
     # Maps message_id → [tool_call_id, ...] (reverse of tool_call_message_ids)
@@ -67,9 +69,7 @@ class ToolCallManager:
         session = self._sessions.get(session_id)
         return list(session.all_message_ids) if session else []
 
-    def get_tool_call(
-        self, session_id: str, tool_call_id: str
-    ) -> Optional[ToolCallState]:
+    def get_tool_call(self, session_id: str, tool_call_id: str) -> ToolCallState | None:
         """Return the ToolCallState for a tool call, or None if not found."""
         session = self._sessions.get(session_id)
         if session is None:
@@ -79,7 +79,8 @@ class ToolCallManager:
     def _create_message(self, session_id: str, persona: BasePersona) -> str:
         """Create a new Yjs message and return its ID.
 
-        Updates awareness and records the message ID in ``all_message_ids``.
+        Records the message ID in ``all_message_ids``. The typing status is owned
+        by ``prompt_and_reply``, so a late ``session_update`` must not set it again.
         """
         session = self._ensure_session(session_id)
 
@@ -90,21 +91,20 @@ class ToolCallManager:
         session.current_message_id = message_id
         session.all_message_ids.append(message_id)
         persona.log.info(f"Created message {message_id} for session {session_id}")
-        persona.set_status()
 
         return message_id
 
-    def get_or_create_text_message(
-        self, session_id: str, persona: BasePersona
-    ) -> str:
+    def get_or_create_text_message(self, session_id: str, persona: BasePersona) -> str:
         """Get the current text message, or create a new one.
 
         If currently appending to a text message, returns the existing one.
         Otherwise, creates a new text message.
         """
         session = self._ensure_session(session_id)
-        if (session.current_message_id is not None
-                and session.current_message_id not in session.message_tool_call_ids):
+        if (
+            session.current_message_id is not None
+            and session.current_message_id not in session.message_tool_call_ids
+        ):
             return session.current_message_id
 
         return self._create_message(session_id, persona)
@@ -125,16 +125,16 @@ class ToolCallManager:
         if tool_call_id in session.tool_call_message_ids:
             return False
 
-        if (session.current_message_id is not None
-                and session.current_message_id in session.message_tool_call_ids):
+        if (
+            session.current_message_id is not None
+            and session.current_message_id in session.message_tool_call_ids
+        ):
             message_id = session.current_message_id
         else:
             message_id = self._create_message(session_id, persona)
 
         session.tool_call_message_ids[tool_call_id] = message_id
-        session.message_tool_call_ids.setdefault(message_id, []).append(
-            tool_call_id
-        )
+        session.message_tool_call_ids.setdefault(message_id, []).append(tool_call_id)
         return True
 
     def flush_tool_call(
@@ -175,12 +175,15 @@ class ToolCallManager:
             for tc_id in tc_ids
             if tc_id in session.tool_calls
         ]
-        msg.metadata = {"tool_calls": all_tcs}
+        msg.mime_model = MimeModel(
+            data={CHAT_COMPONENTS_MIME_TYPE: GROUPED_TOOL_CALLS_COMPONENT},
+            metadata={
+                CHAT_COMPONENTS_MIME_TYPE: build_grouped_tool_calls_metadata(all_tcs)
+            },
+        )
         persona.chat.update_message(msg, trigger_actions=[])
 
-    def cancel_pending_tool_calls(
-        self, session_id: str, persona: BasePersona
-    ) -> None:
+    def cancel_pending_tool_calls(self, session_id: str, persona: BasePersona) -> None:
         """Mark non-finished tool calls as failed and flush each to its message."""
         session = self._sessions.get(session_id)
         if session is None:

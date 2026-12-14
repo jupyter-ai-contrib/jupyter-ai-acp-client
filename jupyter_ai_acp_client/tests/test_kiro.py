@@ -22,28 +22,32 @@ import logging
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from acp.exceptions import RequestError
 from acp.schema import LoadSessionResponse, NewSessionResponse
 from jupyter_ai_persona_manager.persona_events import PersonaSessionState
 
 # `kiro.py` runs a `kiro-cli` install/version guard at import time, which raises
 # where kiro-cli isn't installed (e.g. CI). Satisfy the guard with mocks so the
 # persona can be imported and unit-tested without the binary present.
-with patch("shutil.which", return_value="/usr/bin/kiro-cli"), patch(
-    "subprocess.run",
-    return_value=MagicMock(returncode=0, stdout="kiro-cli 2.12.3", stderr=""),
+with (
+    patch("shutil.which", return_value="/usr/bin/kiro-cli"),
+    patch(
+        "subprocess.run",
+        return_value=MagicMock(returncode=0, stdout="kiro-cli 2.12.3", stderr=""),
+    ),
 ):
     from jupyter_ai_acp_client.acp_personas.kiro import KiroAcpPersona
+from jupyter_ai_persona_manager import PersonaNotAuthenticated
+
+from jupyter_ai_acp_client.default_acp_client import JaiAcpClient
 from jupyter_ai_acp_client.kiro_client import (
     KiroAcpClient,
     KiroCommand,
     KiroCommands,
-    KiroMeteringUsage,
     KiroMetadata,
+    KiroMeteringUsage,
     KiroModelOption,
     KiroModels,
 )
-from jupyter_ai_acp_client.base_acp_persona import BaseAcpPersona, _NotAuthenticated
 
 _ALL_KIRO_MODELS = [
     KiroModels,
@@ -138,9 +142,12 @@ class TestKiroModels:
     def test_wrong_typed_fields_never_raise(self):
         # Every known field present but the wrong type: each degrades to
         # None/empty rather than raising, so a shape change can't crash parsing.
-        assert KiroModels.model_validate(
-            {"currentModelId": 123, "availableModels": "not-a-list"}
-        ).available_models is None
+        assert (
+            KiroModels.model_validate(
+                {"currentModelId": 123, "availableModels": "not-a-list"}
+            ).available_models
+            is None
+        )
         meta = KiroMetadata.model_validate(
             {
                 "sessionId": [1],
@@ -210,9 +217,7 @@ class TestKiroModels:
 
     def test_models_tolerate_null_and_mistyped_fields(self):
         # Explicit null list stays None (the persona treats it as no options).
-        m = KiroModels.model_validate(
-            {"currentModelId": "m1", "availableModels": None}
-        )
+        m = KiroModels.model_validate({"currentModelId": "m1", "availableModels": None})
         assert m.current_model_id == "m1"
         assert m.available_models is None
 
@@ -256,7 +261,7 @@ class TestKiroModels:
 
 class TestKiroClientSession:
     async def test_create_session_captures_and_pushes_models(self):
-        client, conn = _kiro_client({"sessionId": "sess-9", "models": MODELS})
+        client, _conn = _kiro_client({"sessionId": "sess-9", "models": MODELS})
         persona = MagicMock()
         persona.get_chat_dir.return_value = "/tmp"
 
@@ -274,7 +279,7 @@ class TestKiroClientSession:
 
     async def test_load_session_rpc_keys_models_by_requested_id(self):
         # A session/load response carries no sessionId; key by the requested id.
-        client, conn = _kiro_client({"models": MODELS})
+        client, _conn = _kiro_client({"models": MODELS})
         persona = MagicMock()
         persona.get_chat_dir.return_value = "/tmp"
 
@@ -285,7 +290,7 @@ class TestKiroClientSession:
         assert client._personas_by_session["sess-9"] is persona
 
     async def test_session_without_models_pushes_none(self):
-        client, conn = _kiro_client({"sessionId": "sess-9", "modes": None})
+        client, _conn = _kiro_client({"sessionId": "sess-9", "modes": None})
         persona = MagicMock()
         persona.get_chat_dir.return_value = "/tmp"
 
@@ -297,7 +302,7 @@ class TestKiroClientSession:
         # The client backs any BaseAcpPersona, not just KiroAcpPersona. A persona
         # that doesn't surface a model picker (e.g. the usage-only E2E fixture)
         # has no `set_kiro_models`; the client must not require it.
-        client, conn = _kiro_client({"sessionId": "sess-9", "models": MODELS})
+        client, _conn = _kiro_client({"sessionId": "sess-9", "models": MODELS})
 
         class _NoModelSetter:
             def get_chat_dir(self):
@@ -399,11 +404,14 @@ class TestKiroClientCommands:
     async def test_unknown_ext_notification_delegates_to_super(self):
         client, _ = _kiro_client()
 
-        with pytest.raises(RequestError) as exc_info:
-            await client.ext_notification("other.vendor/thing", {"sessionId": SESSION_ID})
+        with patch.object(JaiAcpClient, "ext_notification", AsyncMock()) as generic:
+            await client.ext_notification(
+                "other.vendor/thing", {"sessionId": SESSION_ID}
+            )
 
-        # Falls through to the generic handler -> JSON-RPC method-not-found.
-        assert exc_info.value.code == -32601
+        generic.assert_awaited_once_with(
+            "other.vendor/thing", {"sessionId": SESSION_ID}
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -652,7 +660,10 @@ class TestKiroPersonaModelConfig:
             KiroModels.model_validate(
                 {
                     "currentModelId": "m1",
-                    "availableModels": [{"name": "no-id"}, {"modelId": "m1", "name": "M1"}],
+                    "availableModels": [
+                        {"name": "no-id"},
+                        {"modelId": "m1", "name": "M1"},
+                    ],
                 }
             )
         )
@@ -664,9 +675,7 @@ class TestKiroPersonaModelConfig:
     def test_null_available_models_yields_empty_options(self):
         persona = _kiro_persona()
         persona.set_kiro_models(
-            KiroModels.model_validate(
-                {"currentModelId": "m1", "availableModels": None}
-            )
+            KiroModels.model_validate({"currentModelId": "m1", "availableModels": None})
         )
 
         model, _ = persona._build_awareness_config()
@@ -677,7 +686,17 @@ class TestKiroPersonaModelConfig:
     def test_no_kiro_models_yields_empty_model(self):
         persona = _kiro_persona()
 
-        model, settings = persona._build_awareness_config()
+        model, _settings = persona._build_awareness_config()
+
+        assert model.current is None
+        assert model.options == []
+
+    def test_hidden_model_picker_ignores_kiro_models(self):
+        persona = _kiro_persona()
+        persona.hidden_config_options = ["model"]
+        persona.set_kiro_models(KiroModels.model_validate(MODELS))
+
+        model, _ = persona._build_awareness_config()
 
         assert model.current is None
         assert model.options == []
@@ -738,32 +757,45 @@ class TestKiroClientInjection:
 
 class TestKiroUnauthenticated:
     """
-    Kiro's wait-for-login auth handling. Unlike the base persona (which
-    fast-fails by raising `_NotAuthenticated`), Kiro overrides
-    `_on_unauthenticated` to show the login prompt and *return* — so `prepare()`
-    proceeds into `before_agent_subprocess()`'s poll loop and completes once the
-    user signs in, auto-resuming even when `prepare()` was triggered by
-    selection rather than a message.
+    Kiro gates auth *before* spawning its subprocess (kiro-cli can't start
+    unauthenticated): `before_agent_subprocess` calls `auth.assert_auth()`, so an
+    unauthenticated prepare raises `PersonaNotAuthenticated` before the spawn and
+    the manager surfaces it as NOT_AUTHED. The sign-in prompt is shown by
+    `handle_message_no_auth` on the message path.
     """
 
-    async def test_on_unauthenticated_prompts_and_does_not_raise(self):
+    async def test_before_agent_subprocess_asserts_auth(self):
+        # Raises when unauthenticated, so the subprocess never spawns.
         persona = _kiro_persona()
-        persona.handle_no_auth = AsyncMock()
+        persona.auth = MagicMock()
+        persona.auth.assert_auth = AsyncMock(side_effect=PersonaNotAuthenticated())
 
-        # Must NOT raise (the base default would); this is what keeps prepare()
-        # alive to wait for login instead of ending.
-        await persona._on_unauthenticated()
+        with pytest.raises(PersonaNotAuthenticated):
+            await persona.before_agent_subprocess()
 
-        persona.handle_no_auth.assert_awaited_once_with(None)
-
-    async def test_on_unauthenticated_differs_from_base_fast_fail(self):
-        # The base seam raises for the same call; Kiro overrides that to wait.
+    async def test_before_agent_subprocess_passes_when_authed(self):
         persona = _kiro_persona()
-        persona.handle_no_auth = AsyncMock()
+        persona.auth = MagicMock()
+        persona.auth.assert_auth = AsyncMock()  # no raise
 
-        with pytest.raises(_NotAuthenticated):
-            await BaseAcpPersona._on_unauthenticated(persona)
+        await persona.before_agent_subprocess()
+        persona.auth.assert_auth.assert_awaited_once()
 
-        # Kiro's override, by contrast, returns without raising.
-        await persona._on_unauthenticated()
-        persona.handle_no_auth.assert_awaited_once_with(None)
+    async def test_handle_message_no_auth_shows_login_prompt(self):
+        persona = _kiro_persona()
+        persona._terminal_opened = True  # skip the terminal-opening branch
+        persona._was_initially_unauthenticated = False
+        persona.send_message = MagicMock()
+        persona._should_use_device_flow = AsyncMock(return_value=False)
+        persona.auth = MagicMock()  # start_poll is a plain call
+
+        await persona.handle_message_no_auth(None)
+
+        # Base recorded the pending request, and Kiro showed the kiro-cli prompt.
+        assert persona._was_initially_unauthenticated is True
+        assert any(
+            "kiro-cli login" in call.args[0]
+            for call in persona.send_message.call_args_list
+        )
+        # Opts into the resume poll.
+        persona.auth.start_poll.assert_called_once()

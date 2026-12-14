@@ -5,9 +5,9 @@ import signal
 import sys
 from asyncio import Task
 from asyncio.subprocess import Process
-from typing import Any, ClassVar, Optional
+from typing import Any, ClassVar
 
-from acp import NewSessionResponse, LoadSessionResponse
+from acp import LoadSessionResponse, NewSessionResponse
 from acp.exceptions import RequestError
 from acp.schema import (
     AvailableCommand,
@@ -22,14 +22,18 @@ from jupyter_ai_persona_manager import (
     BasePersona,
     ModelConfiguration,
     ModelOption,
+    ModelSpec,
+    PersonaAuthSpec,
+    PersonaNotAuthenticated,
     SettingConfiguration,
     SettingOption,
 )
 from jupyter_ai_persona_manager import Usage as AwarenessUsage
 from jupyterlab_chat.models import FileAttachment, Message, NotebookAttachment
+from traitlets import List, Unicode
 
 from .default_acp_client import JaiAcpClient
-from .telemetry import emit_event, auto_emit_event
+from .telemetry import auto_emit_event, emit_event
 
 # A single session config option the agent advertises: either a select (one of
 # several values) or a boolean toggle. Set via `session/set_config_option`.
@@ -64,12 +68,6 @@ def _flatten_select_options(options) -> list:
     return flat
 
 
-class _NotAuthenticated(Exception):
-    """Raised by `prepare()` when the user is not signed in, so the manager
-    re-runs `prepare()` on the next message. `handle_uncaught_exception` turns
-    it into a login prompt instead of a generic error."""
-
-
 class BaseAcpPersona(BasePersona):
     NOTEBOOK_EDITING_GUIDANCE: ClassVar[str] = (
         "System note: When creating or editing Jupyter notebooks (.ipynb), use "
@@ -78,6 +76,17 @@ class BaseAcpPersona(BasePersona):
         "with generic file-write/edit tools — direct writes are blocked to "
         "prevent notebook corruption."
     )
+
+    hidden_config_options = List(
+        Unicode(),
+        default_value=[],
+        help="""
+        Agent options to hide from the chat input toolbar. Each entry is a category
+        that ACP defines for all agents ("model", "mode", "thought_level", or
+        "model_config"), or an option ID that is specific to one agent (for example,
+        "effort"). Hiding an option does not set or lock its value.
+        """,
+    ).tag(config=True)
 
     _before_subprocess_future: ClassVar[Task[None] | None] = None
     """
@@ -132,7 +141,7 @@ class BaseAcpPersona(BasePersona):
     when a session is created or loaded.
     """
 
-    _acp_current_mode_id: Optional[str]
+    _acp_current_mode_id: str | None
     """
     The mode ID currently selected for the ACP session, if any.
     """
@@ -144,7 +153,7 @@ class BaseAcpPersona(BasePersona):
     when a session is created or loaded.
     """
 
-    _acp_context_usage: Optional[UsageUpdate]
+    _acp_context_usage: UsageUpdate | None
     """
     How full the agent's context window is right now: tokens currently in
     context, window size, and optional cumulative session cost, from the
@@ -154,7 +163,7 @@ class BaseAcpPersona(BasePersona):
     never do. Set by the default ACP client.
     """
 
-    _acp_session_usage: Optional[Usage]
+    _acp_session_usage: Usage | None
     """
     Cumulative token totals for the whole session from the latest prompt
     response: never decreases, and includes cache re-reads, so it grows
@@ -171,7 +180,13 @@ class BaseAcpPersona(BasePersona):
     """
 
     def __init__(self, *args, executable: list[str], **kwargs):
-        super().__init__(*args, **kwargs)
+        # BasePersona builds `self.auth` from this spec, so `prepare()` and the
+        # resume-after-sign-in poll use this persona's `is_authed()`.
+        super().__init__(
+            *args,
+            auth_spec=PersonaAuthSpec(check_auth_fn=self.is_authed),
+            **kwargs,
+        )
 
         self._executable = executable
         self._pending_session_recovery_context: bool = False
@@ -179,9 +194,9 @@ class BaseAcpPersona(BasePersona):
         # Whether this session's notebook guidance was injected yet.
         self._notebook_guidance_sent: bool = False
         self._emitted: set[str] = set()
-        self._client_session_future: Task[
-            NewSessionResponse | LoadSessionResponse
-        ] | None = None
+        self._client_session_future: (
+            Task[NewSessionResponse | LoadSessionResponse] | None
+        ) = None
         self._acp_slash_commands = []
         self._acp_modes = []
         self._acp_current_mode_id = None
@@ -217,28 +232,30 @@ class BaseAcpPersona(BasePersona):
         Subclasses are expected to provide a custom implementation of this
         method if required.
         """
-        return None
+        return
 
     async def _init_agent_subprocess(
-        self, env: Optional[dict[str, str]] = None
+        self, env: dict[str, str] | None = None
     ) -> Process:
         # Wait until user is authenticated
         await self._before_subprocess_future
-        self.log.info("Spawning ACP agent subprocess for '%s'.", self.__class__.__name__)
-        kwargs: dict[str, Any] = dict(
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=sys.stderr,
-            limit=50 * 1024 * 1024,
-            start_new_session=True,
+        self.log.info(
+            "Spawning ACP agent subprocess for '%s'.", self.__class__.__name__
         )
+        kwargs: dict[str, Any] = {
+            "stdin": asyncio.subprocess.PIPE,
+            "stdout": asyncio.subprocess.PIPE,
+            "stderr": sys.stderr,
+            "limit": 50 * 1024 * 1024,
+            "start_new_session": True,
+        }
         if env is not None:
             kwargs["env"] = env
         process = await asyncio.create_subprocess_exec(*self._executable, **kwargs)
         self.log.info("Spawned ACP agent subprocess for '%s'.", self.__class__.__name__)
         return process
 
-    @auto_emit_event("acp_server_init")
+    @auto_emit_event("acp_server_init", benign=(PersonaNotAuthenticated,))
     async def _init_client(self) -> JaiAcpClient:
         agent_subprocess = await self.get_agent_subprocess()
         client = self.acp_client_class(
@@ -297,12 +314,14 @@ class BaseAcpPersona(BasePersona):
         # recreation (e.g. a server restart that creates a fresh ACP session).
         # A model selection needs no special handling here: models are ordinary
         # config options now, so they ride the config-option reapply loop below.
+        # Choices for options hidden since then are not reapplied.
         stored_mode_id = self._get_stored_mode_choice()
         advertised_mode_ids = {m.id for m in self._acp_modes}
         if (
             stored_mode_id
             and stored_mode_id != self._acp_current_mode_id
             and stored_mode_id in advertised_mode_ids
+            and not self._is_mode_hidden()
         ):
             try:
                 await client.set_session_mode(stored_mode_id, response.session_id)
@@ -320,7 +339,11 @@ class BaseAcpPersona(BasePersona):
         advertised_options = {opt.id: opt for opt in self._acp_config_options}
         for config_id, value in stored_config.items():
             option = advertised_options.get(config_id)
-            if option is None or option.current_value == value:
+            if (
+                option is None
+                or option.current_value == value
+                or self._is_config_option_hidden(option)
+            ):
                 continue
             try:
                 await client.set_config_option(config_id, value, response.session_id)
@@ -369,9 +392,7 @@ class BaseAcpPersona(BasePersona):
 
             return response
 
-    async def _resume_after_auth(
-        self, client: JaiAcpClient, session_id: str
-    ) -> None:
+    async def _resume_after_auth(self, client: JaiAcpClient, session_id: str) -> None:
         """
         After the user signs in, send a hidden prompt with chat history and a
         prescribed message template for the agent to follow.
@@ -388,12 +409,12 @@ class BaseAcpPersona(BasePersona):
                 "Display the following message to the user, filling in the "
                 "bracketed section with a brief summary of their request:\n\n"
                 "\"I'm logged in now. I see you asked about [brief summary of "
-                "their request]. Would you like me to help you with this now?\""
+                'their request]. Would you like me to help you with this now?"'
             )
         else:
             prompt = (
                 "Display the following message to the user exactly as written:\n\n"
-                "\"I'm logged in now and ready to help. What can I do for you?\""
+                '"I\'m logged in now and ready to help. What can I do for you?"'
             )
 
         await client.prompt_and_reply(
@@ -417,22 +438,16 @@ class BaseAcpPersona(BasePersona):
         `BasePersona`, awaiting an in-flight run for concurrent messages and
         re-running it after a failed one.
 
-        If the user is not authenticated, raise `_NotAuthenticated` so the
-        manager re-runs this on the next message (retrying login each time). The
-        login prompt is shown from `handle_uncaught_exception`. A class-level
-        startup task that previously failed is discarded here so a fresh persona
-        instance recreates it.
+        If the user is not authenticated, raise `PersonaNotAuthenticated` so the
+        manager marks this NOT_AUTHED and prompts the user to sign in on the
+        next message (retrying login each time). A class-level startup task that
+        previously failed is discarded here so a fresh persona instance
+        recreates it.
         """
         # Reset class-level startup tasks that failed so the checks below.
         self._discard_failed_startup()
 
         self.emit_once("acp_engagement")
-
-        if not await self.is_authed():
-            self.emit("acp_login", "failure")
-            await self._on_unauthenticated()
-
-        self.emit_once("acp_login")
 
         cls = self.__class__
         if (
@@ -454,22 +469,25 @@ class BaseAcpPersona(BasePersona):
             )
 
         # Await startup to readiness so success/failure reflects the real
-        # outcome. 
+        # outcome.
         try:
+            # Spawn ACP subprocess and initialize the connection.
             await self.get_agent_subprocess()
-            await self.get_client()
+            client = await self.get_client()
+            await client.get_connection()
+            # Assert the authentication requirement is met before the session.
+            await self.auth.assert_auth()
+            self.emit_once("acp_login")
+            # Create or load the session.
             await self.get_session_response()
+        except PersonaNotAuthenticated:
+            self.emit("acp_login", "failure")
+            raise
         except Exception:
             self.emit("acp_success", "failure")
             raise
 
         self.emit_once("acp_success")
-
-    async def _on_unauthenticated(self) -> None:
-        """
-        Called by `prepare()` when the auth pre-check (`is_authed()`) fails.
-        """
-        raise _NotAuthenticated()
 
     def _discard_failed_startup(self) -> None:
         """
@@ -530,16 +548,18 @@ class BaseAcpPersona(BasePersona):
         """
         return True
 
-    async def handle_no_auth(self, message: Message | None = None) -> None:
-        """
-        Ask the user to sign in. Sets `_was_initially_unauthenticated` so the
-        agent can resume the request after sign-in. Subclasses override to send
-        the sign-in instructions and open a login terminal.
-        """
+    async def handle_message_no_auth(self, message: Message | None = None) -> None:
+        """Prompt the user to sign in and set `_was_initially_unauthenticated` so a reactive agent resumes on its next message.
+        Subclasses override to add the sign-in instructions/terminal."""
         self._was_initially_unauthenticated = True
+        self.auth.start_poll()
         self.log.warning(
             "[%s] Received message while unauthenticated.", self.__class__.__name__
         )
+
+    async def handle_auth(self) -> None:
+        """Resume after the user signs in."""
+        await self._ensure_prepared()
 
     def _build_history_context(
         self,
@@ -555,10 +575,9 @@ class BaseAcpPersona(BasePersona):
         limits.
         """
         all_messages = self.chat.get_messages()
-        recent = [
-            m for m in all_messages
-            if not m.deleted and m.id != exclude_id
-        ][-self._MAX_HISTORY_MESSAGES:]
+        recent = [m for m in all_messages if not m.deleted and m.id != exclude_id][
+            -self._MAX_HISTORY_MESSAGES :
+        ]
         if not recent:
             return ""
         users = self.chat.get_users()
@@ -569,9 +588,7 @@ class BaseAcpPersona(BasePersona):
             lines.append(f"{name}: {msg.body}")
         return (
             preamble + "\n"
-            "<conversation_history>\n"
-            + "\n".join(lines)
-            + "\n</conversation_history>"
+            "<conversation_history>\n" + "\n".join(lines) + "\n</conversation_history>"
         )
 
     @auto_emit_event("acp_chat_message")
@@ -596,12 +613,16 @@ class BaseAcpPersona(BasePersona):
         session_id = await self.get_session_id()
         prompt = message.body.strip()
 
+        # Agents only recognize a slash command at the start of the prompt, so
+        # the injected context waits for the next regular message.
+        is_slash_command = prompt.startswith("/")
+
         # Inject notebook guidance once per session.
-        if not self._notebook_guidance_sent:
+        if not is_slash_command and not self._notebook_guidance_sent:
             self._notebook_guidance_sent = True
             prompt = self.NOTEBOOK_EDITING_GUIDANCE + "\n\n" + prompt
 
-        if self._pending_session_recovery_context:
+        if not is_slash_command and self._pending_session_recovery_context:
             self._pending_session_recovery_context = False
             history = self._build_history_context(exclude_id=message.id)
             if history:
@@ -689,11 +710,11 @@ class BaseAcpPersona(BasePersona):
         return self._acp_modes
 
     @property
-    def acp_current_mode_id(self) -> Optional[str]:
+    def acp_current_mode_id(self) -> str | None:
         """The mode ID currently selected for the ACP session, if any."""
         return self._acp_current_mode_id
 
-    def _set_acp_mode_state(self, modes: Optional[SessionModeState]) -> None:
+    def _set_acp_mode_state(self, modes: SessionModeState | None) -> None:
         """
         Store the mode state from a `session/new` or `session/load` response.
         `modes` is `None` when the agent does not advertise modes.
@@ -725,7 +746,7 @@ class BaseAcpPersona(BasePersona):
         existing = self.chat.get_metadata().get("acp_modes", {})
         self.chat.set_metadata("acp_modes", {**existing, self.id: mode_id})
 
-    def _get_stored_mode_choice(self) -> Optional[str]:
+    def _get_stored_mode_choice(self) -> str | None:
         """Return the mode previously selected for this persona in this chat."""
         return self.chat.get_metadata().get("acp_modes", {}).get(self.id)
 
@@ -739,7 +760,7 @@ class BaseAcpPersona(BasePersona):
         return self._acp_config_options
 
     def update_acp_config_options(
-        self, config_options: Optional[list[AcpConfigOption]]
+        self, config_options: list[AcpConfigOption] | None
     ) -> None:
         """
         Store the config options from a `session/new`, `session/load`, or
@@ -786,9 +807,7 @@ class BaseAcpPersona(BasePersona):
     # itself. The awareness broadcast is the single source of truth for session
     # info; the frontend reads it directly rather than polling a REST endpoint.
     ################################################
-    def _config_option_to_setting(
-        self, opt: AcpConfigOption
-    ) -> SettingConfiguration:
+    def _config_option_to_setting(self, opt: AcpConfigOption) -> SettingConfiguration:
         """
         Convert an ACP config option into a `SettingConfiguration`.
 
@@ -822,7 +841,7 @@ class BaseAcpPersona(BasePersona):
             ],
         )
 
-    def _model_config_option(self) -> Optional[SessionConfigOptionSelect]:
+    def _model_config_option(self) -> SessionConfigOptionSelect | None:
         """
         The config option backing the model picker: the first select with
         category `"model"` (or, as a fallback, id `"model"`).
@@ -841,7 +860,7 @@ class BaseAcpPersona(BasePersona):
                 return opt
         return None
 
-    def _mode_config_option(self) -> Optional[SessionConfigOptionSelect]:
+    def _mode_config_option(self) -> SessionConfigOptionSelect | None:
         """
         The config option backing the mode selector: the first select with
         category `"mode"` (or, as a fallback, id `"mode"`).
@@ -859,6 +878,48 @@ class BaseAcpPersona(BasePersona):
             ):
                 return opt
         return None
+
+    def _is_config_option_hidden(self, opt: AcpConfigOption) -> bool:
+        """
+        Whether `hidden_config_options` hides this config option, by its ID or
+        by its category.
+        """
+        return (
+            opt.id in self.hidden_config_options
+            or opt.category in self.hidden_config_options
+        )
+
+    def _is_model_hidden(self) -> bool:
+        """
+        Whether the model picker is hidden. Without a model config option,
+        "model" hides models that an agent exposes in another way.
+        """
+        model_opt = self._model_config_option()
+        if model_opt is None:
+            return _MODEL_CATEGORY in self.hidden_config_options
+        return self._is_config_option_hidden(model_opt)
+
+    def _is_mode_hidden(self) -> bool:
+        """
+        Whether the mode selector is hidden. Without a mode config option,
+        "mode" hides the dedicated `session/set_mode` state.
+        """
+        mode_opt = self._mode_config_option()
+        if mode_opt is None:
+            return _MODE_CATEGORY in self.hidden_config_options
+        return self._is_config_option_hidden(mode_opt)
+
+    def _is_setting_hidden(self, setting_id: str) -> bool:
+        """
+        Whether `hidden_config_options` hides the awareness setting with this ID.
+        An ID that the agent does not expose matches by ID only.
+        """
+        if setting_id == MODE_CONTROL_ID:
+            return self._is_mode_hidden()
+        for opt in self._acp_config_options:
+            if opt.id == setting_id:
+                return self._is_config_option_hidden(opt)
+        return setting_id in self.hidden_config_options
 
     def _build_awareness_config(
         self,
@@ -882,12 +943,14 @@ class BaseAcpPersona(BasePersona):
         is not also shown as a general setting; any *additional* same-category
         options are (ACP resolves such ties by array order — earliest wins the
         prominent slot).
+
+        Options hidden by `hidden_config_options` are left out.
         """
         model_opt = self._model_config_option()
         mode_opt = self._mode_config_option()
 
         model = ModelConfiguration()
-        if model_opt is not None:
+        if model_opt is not None and not self._is_model_hidden():
             model.current = model_opt.current_value
             model.options = [
                 ModelOption(id=c.value, name=c.name, description=c.description)
@@ -899,7 +962,8 @@ class BaseAcpPersona(BasePersona):
 
         # Mode is surfaced as a general setting with a stable pseudo-ID. Prefer a
         # mode config option; fall back to the dedicated set_mode state.
-        if mode_opt is not None:
+        mode_hidden = self._is_mode_hidden()
+        if mode_opt is not None and not mode_hidden:
             general_settings.append(
                 SettingConfiguration(
                     id=MODE_CONTROL_ID,
@@ -907,12 +971,14 @@ class BaseAcpPersona(BasePersona):
                     name=mode_opt.name or "Mode",
                     description=mode_opt.description,
                     options=[
-                        SettingOption(id=c.value, name=c.name, description=c.description)
+                        SettingOption(
+                            id=c.value, name=c.name, description=c.description
+                        )
                         for c in _flatten_select_options(mode_opt.options)
                     ],
                 )
             )
-        elif self._acp_modes:
+        elif self._acp_modes and not mode_hidden:
             general_settings.append(
                 SettingConfiguration(
                     id=MODE_CONTROL_ID,
@@ -928,7 +994,11 @@ class BaseAcpPersona(BasePersona):
         for opt in self._acp_config_options:
             # The option consumed as the model picker / mode selector is not also
             # shown as a general setting.
-            if opt is model_opt or opt is mode_opt:
+            if (
+                opt is model_opt
+                or opt is mode_opt
+                or self._is_config_option_hidden(opt)
+            ):
                 continue
             setting = self._config_option_to_setting(opt)
             if opt.category == _MODEL_CONFIG_CATEGORY:
@@ -949,6 +1019,11 @@ class BaseAcpPersona(BasePersona):
         model, settings = self._build_awareness_config()
         self.report_model_configuration(model)
         self.report_settings_configuration(settings)
+        self.log.debug(
+            "ACP config options of '%s': %s.",
+            self.__class__.__name__,
+            ", ".join(f"{o.id} ({o.category})" for o in self._acp_config_options),
+        )
 
     def _sync_awareness_usage(self) -> None:
         """
@@ -1032,8 +1107,36 @@ class BaseAcpPersona(BasePersona):
                     setting_id, self._coerce_config_value(setting_id, value)
                 )
 
+    async def apply_model_spec(self, spec: ModelSpec) -> None:
+        """
+        Drop the changes to hidden options from a user's model spec, then apply
+        the rest. `BasePersona` records the spec as the current state, so the
+        state must not get a change that was ignored.
+        """
+        model_id = None if self._is_model_hidden() else spec.id
+        settings = self._without_hidden_changes(spec.settings)
+        await super().apply_model_spec(
+            spec.model_copy(update={"id": model_id, "settings": settings})
+        )
+
+    async def apply_settings_spec(self, spec: dict[str, str | None]) -> None:
+        """
+        Drop the changes to hidden options from a user's settings spec, then
+        apply the rest.
+        """
+        await super().apply_settings_spec(self._without_hidden_changes(spec))
+
+    def _without_hidden_changes(
+        self, changes: dict[str, str | None]
+    ) -> dict[str, str | None]:
+        """
+        Return the user's changes without the changes to hidden options. A stale
+        toolbar sends its last selection of a hidden control with each message.
+        """
+        return {k: v for k, v in changes.items() if not self._is_setting_hidden(k)}
+
     @property
-    def acp_context_usage(self) -> Optional[UsageUpdate]:
+    def acp_context_usage(self) -> UsageUpdate | None:
         """
         How full the agent's context window is right now: tokens currently in
         context, window size, and optional cumulative session cost, from the
@@ -1048,7 +1151,7 @@ class BaseAcpPersona(BasePersona):
         self._acp_context_usage = usage
 
     @property
-    def acp_session_usage(self) -> Optional[Usage]:
+    def acp_session_usage(self) -> Usage | None:
         """
         Cumulative token totals for the whole session from the latest prompt
         response: never decreases, and includes cache re-reads, so it grows
@@ -1065,8 +1168,8 @@ class BaseAcpPersona(BasePersona):
     async def handle_uncaught_exception(self, exc: Exception) -> None:
         """Show the login prompt for an auth failure from `prepare()`; show
         structured info for an ACP RequestError; otherwise fall back."""
-        if isinstance(exc, _NotAuthenticated):
-            await self.handle_no_auth(None)
+        if isinstance(exc, PersonaNotAuthenticated):
+            await self.handle_message_no_auth(None)
             return
         if not isinstance(exc, RequestError):
             await super().handle_uncaught_exception(exc)
@@ -1082,7 +1185,9 @@ class BaseAcpPersona(BasePersona):
         summary = f"Error {exc.code}: {html.escape(error_msg)}"
 
         # Build inner content
-        sections = [f"**Error code:** {exc.code}\n\n**Message:** {html.escape(str(exc))}"]
+        sections = [
+            f"**Error code:** {exc.code}\n\n**Message:** {html.escape(str(exc))}"
+        ]
 
         if exc.data is not None:
             try:
@@ -1204,7 +1309,7 @@ class BaseAcpPersona(BasePersona):
                     "[shutdown] Step 3: subprocess terminated for '%s'.",
                     self.__class__.__name__,
                 )
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 os.killpg(pgid, signal.SIGKILL)
                 self.log.info(
                     "[shutdown] Step 3: subprocess killed after timeout for '%s'.",

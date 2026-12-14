@@ -1,6 +1,10 @@
 from unittest.mock import MagicMock
 
 from jupyter_ai_acp_client.tool_call_manager import ToolCallManager
+from jupyter_ai_acp_client.tool_call_renderer import (
+    CHAT_COMPONENTS_MIME_TYPE,
+    GROUPED_TOOL_CALLS_COMPONENT,
+)
 
 
 def make_persona(message_id_seq: list[str] | str | None = None) -> MagicMock:
@@ -19,6 +23,12 @@ def make_persona(message_id_seq: list[str] | str | None = None) -> MagicMock:
         persona.chat.add_message.side_effect = list(message_id_seq)
     persona.chat.get_message.return_value = MagicMock()
     return persona
+
+
+def flushed_tool_calls(persona: MagicMock) -> list[dict]:
+    """Return the tool call entries of the last flushed message."""
+    flushed_msg = persona.chat.update_message.call_args[0][0]
+    return flushed_msg.mime_model.metadata[CHAT_COMPONENTS_MIME_TYPE]["toolCalls"]
 
 
 def make_tool_call_start(
@@ -142,7 +152,11 @@ class TestGetAllMessageIds:
         mgr.handle_start(SESSION_ID, make_tool_call_start("tc-1"), persona)
         mgr.get_or_create_text_message(SESSION_ID, persona)
 
-        assert mgr.get_all_message_ids(SESSION_ID) == ["msg-text", "msg-tc", "msg-text2"]
+        assert mgr.get_all_message_ids(SESSION_ID) == [
+            "msg-text",
+            "msg-tc",
+            "msg-text2",
+        ]
 
 
 class TestGetOrCreateTextMessage:
@@ -179,14 +193,15 @@ class TestGetOrCreateTextMessage:
         assert msg_id == "msg-text"
         assert persona.chat.add_message.call_count == 2
 
-    def test_sets_status_on_creation(self):
+    def test_does_not_set_status_on_creation(self):
+        """The typing status belongs to prompt_and_reply, not to message creation."""
         mgr = ToolCallManager()
         persona = make_persona("msg-1")
         mgr.reset(SESSION_ID)
 
         mgr.get_or_create_text_message(SESSION_ID, persona)
 
-        persona.set_status.assert_called_with()
+        persona.set_status.assert_not_called()
 
     def test_does_not_flush_tool_calls_on_creation(self):
         """get_or_create_text_message must not write tool call metadata."""
@@ -205,7 +220,9 @@ class TestHandleStart:
         persona = make_persona(["msg-1"])
         mgr.reset(SESSION_ID)
 
-        mgr.handle_start(SESSION_ID, make_tool_call_start("tc-1", "Reading", "read"), persona)
+        mgr.handle_start(
+            SESSION_ID, make_tool_call_start("tc-1", "Reading", "read"), persona
+        )
 
         assert "tc-1" in mgr._sessions[SESSION_ID].tool_calls
         assert mgr._sessions[SESSION_ID].tool_calls["tc-1"].status == "in_progress"
@@ -225,8 +242,7 @@ class TestHandleStart:
         assert session.tool_call_message_ids["tc-2"] == "msg-1"
 
         # Verify grouped metadata contains both tool calls in order
-        flushed_msg = persona.chat.update_message.call_args[0][0]
-        tc_ids = [tc["tool_call_id"] for tc in flushed_msg.metadata["tool_calls"]]
+        tc_ids = [tc["toolCallId"] for tc in flushed_tool_calls(persona)]
         assert tc_ids == ["tc-1", "tc-2"]
 
     def test_flushes_to_message_after_state_update(self):
@@ -238,9 +254,9 @@ class TestHandleStart:
 
         persona.chat.update_message.assert_called_once()
         # Verify the metadata contains only this tool call
-        flushed_msg = persona.chat.update_message.call_args[0][0]
-        assert len(flushed_msg.metadata["tool_calls"]) == 1
-        assert flushed_msg.metadata["tool_calls"][0]["tool_call_id"] == "tc-1"
+        tool_calls = flushed_tool_calls(persona)
+        assert len(tool_calls) == 1
+        assert tool_calls[0]["toolCallId"] == "tc-1"
 
     def test_locations_extracted_from_update(self):
         mgr = ToolCallManager()
@@ -269,7 +285,9 @@ class TestHandleStart:
         persona = make_persona()
         mgr.reset(SESSION_ID)
 
-        update = make_tool_call_start("tc-1", "Running command", "execute", raw_input={"command": "ls -la"})
+        update = make_tool_call_start(
+            "tc-1", "Running command", "execute", raw_input={"command": "ls -la"}
+        )
         mgr.handle_start(SESSION_ID, update, persona)
 
         tc = mgr._sessions[SESSION_ID].tool_calls["tc-1"]
@@ -284,7 +302,9 @@ class TestHandleStart:
             def __str__(self):
                 return "custom-input"
 
-        update = make_tool_call_start("tc-1", "Running command", "execute", raw_input=CustomObj())
+        update = make_tool_call_start(
+            "tc-1", "Running command", "execute", raw_input=CustomObj()
+        )
         mgr.handle_start(SESSION_ID, update, persona)
 
         tc = mgr._sessions[SESSION_ID].tool_calls["tc-1"]
@@ -314,8 +334,12 @@ class TestHandleStart:
         persona = make_persona(["msg-1"])
         mgr.reset(SESSION_ID)
 
-        mgr.handle_start(SESSION_ID, make_tool_call_start("tc-1", "read", "read"), persona)
-        mgr.handle_start(SESSION_ID, make_tool_call_start("tc-1", "Reading file.py", "read"), persona)
+        mgr.handle_start(
+            SESSION_ID, make_tool_call_start("tc-1", "read", "read"), persona
+        )
+        mgr.handle_start(
+            SESSION_ID, make_tool_call_start("tc-1", "Reading file.py", "read"), persona
+        )
 
         persona.chat.add_message.assert_called_once()  # only 1 message created
         assert mgr._sessions[SESSION_ID].tool_call_message_ids["tc-1"] == "msg-1"
@@ -332,7 +356,9 @@ class TestHandleStart:
         mgr.handle_start(SESSION_ID, make_tool_call_start("tc-1", "read"), persona)
         mgr.get_or_create_text_message(SESSION_ID, persona)
 
-        mgr.handle_start(SESSION_ID, make_tool_call_start("tc-1", "Reading file.py"), persona)
+        mgr.handle_start(
+            SESSION_ID, make_tool_call_start("tc-1", "Reading file.py"), persona
+        )
         # No new message created — tc-1 already had msg-tc
         assert persona.chat.add_message.call_count == 2  # msg-tc + msg-text only
 
@@ -358,11 +384,15 @@ class TestHandleProgress:
         mgr.reset(SESSION_ID)
 
         mgr.handle_progress(
-            SESSION_ID, make_tool_call_progress("tc-orphan", status="completed"), persona
+            SESSION_ID,
+            make_tool_call_progress("tc-orphan", status="completed"),
+            persona,
         )
 
         assert "tc-orphan" in mgr._sessions[SESSION_ID].tool_calls
-        assert mgr._sessions[SESSION_ID].tool_call_message_ids["tc-orphan"] == "msg-orphan"
+        assert (
+            mgr._sessions[SESSION_ID].tool_call_message_ids["tc-orphan"] == "msg-orphan"
+        )
         persona.chat.add_message.assert_called_once()
 
     def test_flushes_to_grouped_message(self):
@@ -417,7 +447,9 @@ class TestHandleProgress:
         mgr.reset(SESSION_ID)
 
         mgr.handle_progress(
-            SESSION_ID, make_tool_call_progress("tc-orphan", status="completed"), persona
+            SESSION_ID,
+            make_tool_call_progress("tc-orphan", status="completed"),
+            persona,
         )
 
         # Next text chunk must create a new message, not reuse the tool call's message
@@ -444,7 +476,9 @@ class TestHandleProgress:
         mgr.reset(SESSION_ID)
         mgr.handle_start(SESSION_ID, make_tool_call_start("tc-1"), persona)
 
-        update = make_tool_call_progress("tc-1", status="completed", raw_input={"command": "ls"})
+        update = make_tool_call_progress(
+            "tc-1", status="completed", raw_input={"command": "ls"}
+        )
         mgr.handle_progress(SESSION_ID, update, persona)
 
         tc = mgr._sessions[SESSION_ID].tool_calls["tc-1"]
@@ -479,8 +513,13 @@ class TestFlushToolCall:
 
         persona.chat.update_message.assert_called_once()
         flushed_msg = persona.chat.update_message.call_args[0][0]
-        assert len(flushed_msg.metadata["tool_calls"]) == 1
-        assert flushed_msg.metadata["tool_calls"][0]["tool_call_id"] == "tc-1"
+        assert flushed_msg.mime_model.data == {
+            CHAT_COMPONENTS_MIME_TYPE: GROUPED_TOOL_CALLS_COMPONENT
+        }
+        tool_calls = flushed_tool_calls(persona)
+        assert len(tool_calls) == 1
+        assert tool_calls[0]["toolCallId"] == "tc-1"
+        assert tool_calls[0]["title"] == "Reading"
 
     def test_noop_when_session_missing(self):
         mgr = ToolCallManager()
@@ -671,8 +710,12 @@ class TestFullFlow:
         persona = make_persona(["msg-1"])
         mgr.reset(SESSION_ID)
 
-        mgr.handle_start(SESSION_ID, make_tool_call_start("tc-1", "Reading file.py", "read"), persona)
-        mgr.handle_progress(SESSION_ID, make_tool_call_progress("tc-1", status="completed"), persona)
+        mgr.handle_start(
+            SESSION_ID, make_tool_call_start("tc-1", "Reading file.py", "read"), persona
+        )
+        mgr.handle_progress(
+            SESSION_ID, make_tool_call_progress("tc-1", status="completed"), persona
+        )
 
         tc = mgr._sessions[SESSION_ID].tool_calls["tc-1"]
         assert tc.status == "completed"
@@ -684,8 +727,14 @@ class TestFullFlow:
         mgr.reset(SESSION_ID)
 
         for i in range(3):
-            mgr.handle_start(SESSION_ID, make_tool_call_start(f"tc-{i}", f"Task {i}"), persona)
-            mgr.handle_progress(SESSION_ID, make_tool_call_progress(f"tc-{i}", status="completed"), persona)
+            mgr.handle_start(
+                SESSION_ID, make_tool_call_start(f"tc-{i}", f"Task {i}"), persona
+            )
+            mgr.handle_progress(
+                SESSION_ID,
+                make_tool_call_progress(f"tc-{i}", status="completed"),
+                persona,
+            )
 
         assert persona.chat.add_message.call_count == 1
         assert len(mgr.get_all_message_ids(SESSION_ID)) == 1

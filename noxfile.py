@@ -25,6 +25,7 @@ Usage::
     nox -s e2e                      # all three transports
     nox -s "e2e(env='jcollab')"     # one transport
 """
+
 import os
 
 import nox
@@ -45,13 +46,13 @@ _ENVS = {
 }
 
 
-@nox.session(python="3.10")
+@nox.session(python="3.11")
 @nox.parametrize("env", list(_ENVS))
 def e2e(session: nox.Session, env: str) -> None:
     """Run the ui-tests suite against one transport."""
     # The prebuilt wheel from the CI ``build`` job; from source for local runs.
     target = os.environ.get("E2E_WHEEL") or "."
-    session.install("jupyterlab>=4.0.0,<5", target, *_ENVS[env])
+    session.install("jupyterlab>=4.6.0,<5", target, *_ENVS[env])
     with session.chdir("ui-tests"):
         session.run("jlpm", "install", external=True)
         session.run("jlpm", "playwright", "install", "chromium", external=True)

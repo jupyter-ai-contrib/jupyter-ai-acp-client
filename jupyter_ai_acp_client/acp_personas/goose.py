@@ -46,6 +46,7 @@ def _check_goose():
             capture_output=True,
             text=True,
             timeout=5,
+            check=False,
         )
 
         if result.returncode != 0:
@@ -84,8 +85,7 @@ def _check_goose():
         )
     except FileNotFoundError:
         raise PersonaRequirementsUnmet(
-            "goose command not found."
-            " Please ensure goose is properly installed."
+            "goose command not found. Please ensure goose is properly installed."
         )
 
 
@@ -101,9 +101,7 @@ class GooseAcpPersona(BaseAcpPersona):
     def defaults(self) -> PersonaDefaults:
         avatar_path = str(
             os.path.abspath(
-                os.path.join(
-                    os.path.dirname(__file__), "..", "static", "goose.svg"
-                )
+                os.path.join(os.path.dirname(__file__), "..", "static", "goose.svg")
             )
         )
 
@@ -127,10 +125,10 @@ class GooseAcpPersona(BaseAcpPersona):
                 str(error),
                 error.data,
             )
-            await self.handle_no_auth(message)
+            await self.handle_message_no_auth(message)
 
-    async def handle_no_auth(self, message: Message | None = None) -> None:
-        await super().handle_no_auth(message)
+    async def handle_message_no_auth(self, message: Message | None = None) -> None:
+        await super().handle_message_no_auth(message)
         self.send_message(
             "Goose isn't configured yet."
             "\n\n- Run `goose configure` in a terminal to set up a provider."

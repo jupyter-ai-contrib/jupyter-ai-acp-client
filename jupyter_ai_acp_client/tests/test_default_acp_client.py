@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from acp.exceptions import RequestError
 from acp.schema import (
+    AgentMessageChunk,
     AvailableCommand,
     AvailableCommandsUpdate,
     ConfigOptionUpdate,
@@ -17,14 +18,12 @@ from acp.schema import (
     Usage,
     UsageUpdate,
 )
-
+from jupyter_ai_persona_manager.persona_events import PersonaSessionState
 from jupyterlab_chat.models import FileAttachment, NotebookAttachment
 
-from jupyter_ai_persona_manager.persona_events import PersonaSessionState
-
 from jupyter_ai_acp_client.base_acp_persona import BaseAcpPersona
-from jupyter_ai_acp_client.default_acp_client import JaiAcpClient
-
+from jupyter_ai_acp_client.default_acp_client import STOP_REASON_NOTICES, JaiAcpClient
+from jupyter_ai_acp_client.tool_call_manager import ToolCallManager
 
 SESSION_ID = "sess-1"
 
@@ -96,7 +95,9 @@ class TestPromptAndReplyContentBlocks:
         blocks = conn.prompt.call_args.kwargs["prompt"]
         assert len(blocks) == 2
         assert isinstance(blocks[1], ResourceContentBlock)
-        assert blocks[1].uri == Path("/home/user/notebooks/src/main.py").resolve().as_uri()
+        assert (
+            blocks[1].uri == Path("/home/user/notebooks/src/main.py").resolve().as_uri()
+        )
         assert blocks[1].name == "main.py"
         assert blocks[1].mime_type == "text/x-python"
 
@@ -307,18 +308,50 @@ class TestUsageStorage:
         assert persona.acp_session_usage is None
 
 
+class TestStopReasonNotice:
+    """
+    A turn that ends before the agent completes its answer tells the user why.
+    """
+
+    @pytest.mark.parametrize(
+        "stop_reason", ["max_tokens", "max_turn_requests", "refusal"]
+    )
+    async def test_incomplete_turn_sends_a_notice(self, stop_reason):
+        client, conn, persona = _make_client_and_persona()
+        conn.prompt.return_value = MagicMock(stop_reason=stop_reason, usage=None)
+
+        await client.prompt_and_reply(session_id=SESSION_ID, prompt="hello")
+
+        persona.send_message.assert_called_once_with(STOP_REASON_NOTICES[stop_reason])
+
+    @pytest.mark.parametrize("stop_reason", ["end_turn", "cancelled"])
+    async def test_complete_or_cancelled_turn_sends_no_notice(self, stop_reason):
+        client, conn, persona = _make_client_and_persona()
+        conn.prompt.return_value = MagicMock(stop_reason=stop_reason, usage=None)
+
+        await client.prompt_and_reply(session_id=SESSION_ID, prompt="hello")
+
+        persona.send_message.assert_not_called()
+
+
 class TestExtNotification:
     """The generic client is agent-agnostic: every ext notification (including
     vendor `kiro.dev/*` methods, now handled only by KiroAcpClient) is unknown
-    to it and rejected as JSON-RPC method-not-found."""
+    to it. Unknown notifications are ignored, unknown requests are rejected as
+    JSON-RPC method-not-found."""
 
-    async def test_ext_notification_raises_method_not_found(self):
-        client, _, _ = _make_client_and_persona()
+    async def test_unknown_ext_notification_is_ignored(self):
+        client, _, persona = _make_client_and_persona()
 
-        for method in ("kiro.dev/metadata", "kiro.dev/commands/available", "other.vendor/thing"):
-            with pytest.raises(RequestError) as exc_info:
-                await client.ext_notification(method, {"sessionId": SESSION_ID})
-            assert exc_info.value.code == -32601, method
+        for method in (
+            "kiro.dev/metadata",
+            "kiro.dev/commands/available",
+            "other.vendor/thing",
+        ):
+            await client.ext_notification(method, {"sessionId": SESSION_ID})
+
+        persona.report_usage.assert_not_called()
+        persona.report_slash_commands.assert_not_called()
 
     async def test_ext_method_raises_method_not_found(self):
         client, _, _ = _make_client_and_persona()
@@ -356,7 +389,9 @@ class TestAwarenessPush:
         client, _, persona = _make_client_and_persona()
         client._loading_sessions = {}
         persona._sync_awareness_config = MagicMock()
-        update = CurrentModeUpdate(sessionUpdate="current_mode_update", currentModeId="code")
+        update = CurrentModeUpdate(
+            sessionUpdate="current_mode_update", currentModeId="code"
+        )
 
         await client.session_update(SESSION_ID, update)
 
@@ -439,3 +474,47 @@ class TestWriteTextFileNotebookGuard:
 
         assert result is not None
         assert txt_path.read_text(encoding="utf-8") == "hello"
+
+
+class TestLateSessionUpdate:
+    """The ACP SDK runs each notification as its own task, so a session_update
+    can run after prompt_and_reply has returned (#207). It must not bring the
+    typing status back."""
+
+    async def test_late_chunk_does_not_set_status_again(self):
+        client, _, persona = _make_client_and_persona()
+        client._tool_call_manager = ToolCallManager()
+        client._loading_sessions = {}
+        persona.id = "persona-id"
+        persona.chat.add_message.return_value = "msg-late"
+
+        await client.prompt_and_reply(session_id=SESSION_ID, prompt="hello")
+        persona.set_status.reset_mock()
+
+        update = AgentMessageChunk(
+            sessionUpdate="agent_message_chunk",
+            content=TextContentBlock(type="text", text="final"),
+        )
+        await client.session_update(SESSION_ID, update)
+
+        persona.set_status.assert_not_called()
+        persona.chat.add_message.assert_called_once()
+
+
+class TestEndSession:
+    """
+    end_session releases the state that the client keeps for the session.
+    """
+
+    async def test_pending_permissions_and_cancel_state_are_released(self):
+        client, _, _ = _make_client_and_persona()
+        client._terminal_manager = AsyncMock()
+        client._loading_sessions = {}
+        client._cancel_requested[SESSION_ID] = True
+
+        await client.end_session(SESSION_ID)
+
+        client._permission_manager.cancel_all_pending.assert_called_once_with(
+            SESSION_ID
+        )
+        assert SESSION_ID not in client._cancel_requested

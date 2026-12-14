@@ -14,7 +14,8 @@ don't need a real CLI or network — we write a small Python script that impleme
 it.
 
 - Fake agents live in [`fixtures/agents/`](./fixtures/agents/). `hello_agent.py`
-  replies `"hello"` to every prompt (~40 lines); `echo_config_agent.py`
+  replies `"hello"` to every prompt (~40 lines), with an optional
+  `--stop-reason` flag to end its turns early; `echo_config_agent.py`
   advertises config options and echoes its current config as YAML;
   `usage_agent.py` reports usage via ACP's two channels, selected by a `--mode`
   CLI flag (see "Testing usage" below). Base new ones on these (and on the SDK's
@@ -26,7 +27,7 @@ it.
 
 **Match the installed SDK, not the SDK repo.** `acp.Agent` method signatures
 differ between the pinned `agent-client-protocol` version (see the main
-`pyproject.toml`, currently 0.11) and the SDK's `main` branch examples, and
+`pyproject.toml`, currently 0.12) and the SDK's `main` branch examples, and
 across pinned versions too — e.g. `prompt` is `(self, prompt, session_id, ...)`
 in 0.9 but `(self, session_id, prompt, ...)` in 0.11, and `session/set_model`
 was removed entirely in 0.11 (models are `category: "model"` config options
@@ -146,12 +147,10 @@ toolbar controls and asserting the effect. Load-bearing selectors:
   PersonaManager registers personas, so wait for it with a generous timeout
   (personas + ACP session init take seconds). Click it and pick by name via
   `getByRole('menuitem', { name })`.
-- **Session controls** (model/mode/config): the controls row renders each control
-  **twice** — a real visible copy and an `aria-hidden`, `inert` measurement copy
-  used to size the row. A naive `.control-btn` locator matches the hidden copy
-  first (resolves but computes `hidden`, so `toBeVisible` fails). Target the
-  visible ones with the direct-child combinator
-  `.…-controls > .…-control-btn` (see `ui-controls.spec.ts`).
+- **Session controls** (model/mode/config): each control is a
+  `.jp-jai-personaControls-control-btn` item in the chat input toolbar. Items
+  that don't fit move into the toolbar's closed overflow popup, so filter on
+  visibility (`TestHelpers#controls` / `TestHelpers#control(title)`).
 - **Send:** type into `.jp-chat-input-container` `getByRole('combobox')`, click
   `.jp-chat-send-button`.
 - **Assert the reply:** rendered messages are `.jp-chat-rendered-message`. The

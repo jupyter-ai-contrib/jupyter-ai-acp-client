@@ -1,6 +1,7 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING
+
 from jupyter_server.extension.application import ExtensionApp
+
 from .routes import PermissionHandler
 
 
@@ -16,7 +17,7 @@ class JaiAcpClientExtension(ExtensionApp):
 
     def initialize_settings(self):
         """Initialize router settings and register ACP event schema."""
-        from .telemetry import register_telemetry_schemas, SCHEMA_ID
+        from .telemetry import SCHEMA_ID, register_telemetry_schemas
 
         try:
             event_logger = self.serverapp.event_logger
@@ -33,9 +34,8 @@ class JaiAcpClientExtension(ExtensionApp):
             )
             self.log.info("Registered ACP event schema and listener with EventLogger.")
         except Exception:
-            self.log.error(
-                "Failed to register ACP event schema or listener with EventLogger.",
-                exc_info=True,
+            self.log.exception(
+                "Failed to register ACP event schema or listener with EventLogger."
             )
 
     async def stop_extension(self):

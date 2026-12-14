@@ -5,9 +5,10 @@ import logging
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from jupyter_ai_persona_manager import PersonaNotAuthenticated
 from jupyterlab_chat.models import Message
 
-from jupyter_ai_acp_client.base_acp_persona import BaseAcpPersona, _NotAuthenticated
+from jupyter_ai_acp_client.base_acp_persona import BaseAcpPersona
 
 
 def _make_chat_message(
@@ -43,7 +44,6 @@ def _make_persona(attachments_map: dict | None = None):
     persona.parent.root_dir = "/home/user/notebooks"
 
     return persona
-
 
 
 def _make_client():
@@ -85,7 +85,9 @@ def _make_session_init_persona(
         sessions[persona.id] = existing_session_id
     persona._get_existing_sessions = MagicMock(return_value=sessions)
     persona._load_session = AsyncMock()
-    persona._create_session = AsyncMock(return_value=MagicMock(session_id="new-session"))
+    persona._create_session = AsyncMock(
+        return_value=MagicMock(session_id="new-session")
+    )
 
     if error:
         persona._load_session.side_effect = error
@@ -140,6 +142,8 @@ class TestProcessMessageAttachments:
         persona = _make_persona()
         persona.get_client.return_value = client
         persona._notebook_guidance_sent = False  # simulate a fresh session
+        # Use the real guidance text; on the mock persona it would be a MagicMock.
+        persona.NOTEBOOK_EDITING_GUIDANCE = BaseAcpPersona.NOTEBOOK_EDITING_GUIDANCE
         msg = _make_message("@bot add a cell")
 
         await BaseAcpPersona.process_message(persona, msg)
@@ -166,6 +170,73 @@ class TestProcessMessageAttachments:
             attachments=None,
             root_dir="/home/user/notebooks",
         )
+
+    async def test_slash_command_is_sent_unchanged(self):
+        """
+        A slash command stays at the start of the prompt. The guidance and the
+        recovery history wait for the next regular message.
+        """
+        client = _make_client()
+        persona = _make_persona()
+        persona.get_client.return_value = client
+        persona._notebook_guidance_sent = False
+        persona._pending_session_recovery_context = True
+
+        await BaseAcpPersona.process_message(persona, _make_message("/compact"))
+
+        assert client.prompt_and_reply.call_args.kwargs["prompt"] == "/compact"
+        assert persona._notebook_guidance_sent is False
+        assert persona._pending_session_recovery_context is True
+
+    async def test_context_deferred_past_slash_command_reaches_next_message(self):
+        """
+        Context held back for a slash command is injected into the next regular
+        message, and only once.
+        """
+        client = _make_client()
+        persona = _make_persona()
+        persona.get_client.return_value = client
+        persona._notebook_guidance_sent = False
+        persona._pending_session_recovery_context = True
+        # Use the real guidance text and history builder, not MagicMock stand-ins.
+        persona.NOTEBOOK_EDITING_GUIDANCE = BaseAcpPersona.NOTEBOOK_EDITING_GUIDANCE
+        persona._MAX_HISTORY_MESSAGES = BaseAcpPersona._MAX_HISTORY_MESSAGES
+        persona._build_history_context = lambda **kw: (
+            BaseAcpPersona._build_history_context(persona, **kw)
+        )
+        persona.chat.get_messages.return_value = [
+            _make_chat_message("msg-1", "earlier question", "user-1"),
+            _make_chat_message("msg-2", "/compact", "user-1"),
+            _make_chat_message("msg-3", "add a cell", "user-1"),
+        ]
+
+        slash_msg = _make_message("/compact")
+        slash_msg.id = "msg-2"
+        await BaseAcpPersona.process_message(persona, slash_msg)
+
+        regular_msg = _make_message("add a cell")
+        regular_msg.id = "msg-3"
+        await BaseAcpPersona.process_message(persona, regular_msg)
+
+        prompts = [c.kwargs["prompt"] for c in client.prompt_and_reply.call_args_list]
+        assert prompts[0] == "/compact"
+
+        # The next regular message carries both the history and the guidance.
+        # History is added last, so it comes first in the prompt.
+        assert prompts[1].startswith("The previous ACP session")
+        assert "earlier question" in prompts[1]
+        assert BaseAcpPersona.NOTEBOOK_EDITING_GUIDANCE in prompts[1]
+        assert prompts[1].endswith(
+            "Current user message:\n"
+            + BaseAcpPersona.NOTEBOOK_EDITING_GUIDANCE
+            + "\n\nadd a cell"
+        )
+        assert persona._notebook_guidance_sent is True
+        assert persona._pending_session_recovery_context is False
+
+        # A third message is sent as-is: nothing is injected twice.
+        await BaseAcpPersona.process_message(persona, _make_message("thanks"))
+        assert client.prompt_and_reply.call_args.kwargs["prompt"] == "thanks"
 
     async def test_single_attachment(self):
         """A single known attachment ID resolves to a dict."""
@@ -342,8 +413,8 @@ class TestLoadSessionRecovery:
         persona.chat.get_users.return_value = {}
         persona.get_client.return_value = client
         # Delegate to the real method so history is built from ychat
-        persona._build_history_context = (
-            lambda **kw: BaseAcpPersona._build_history_context(persona, **kw)
+        persona._build_history_context = lambda **kw: (
+            BaseAcpPersona._build_history_context(persona, **kw)
         )
         msg = _make_message("@bot follow up")
 
@@ -375,8 +446,6 @@ class TestLoadSessionRecovery:
         # The oldest messages are trimmed, most recent are kept
         assert f"message {cap + 9}" in result
         assert "message 0" not in result
-
-
 
 
 class TestResumeAfterAuth:
@@ -418,14 +487,12 @@ class TestResumeAfterAuth:
             _make_chat_message("msg-3", "@Kiro hello again", "user-1"),
         ]
         persona.chat.get_users.return_value = {}
-        persona._build_history_context = (
-            lambda **kw: BaseAcpPersona._build_history_context(persona, **kw)
+        persona._build_history_context = lambda **kw: (
+            BaseAcpPersona._build_history_context(persona, **kw)
         )
         # Let _resume_after_auth run for real (not mocked)
-        persona._resume_after_auth = (
-            lambda client, session_id: BaseAcpPersona._resume_after_auth(
-                persona, client, session_id
-            )
+        persona._resume_after_auth = lambda client, session_id: (
+            BaseAcpPersona._resume_after_auth(persona, client, session_id)
         )
 
         # This message triggers process_message after auth passes
@@ -473,7 +540,7 @@ class TestResumeAfterAuth:
 
     async def test_no_resume_when_not_initially_unauthenticated(self):
         """No resume prompt when the user was authenticated from the start."""
-        persona, client = _make_session_init_persona(existing_session_id=None)
+        persona, _client = _make_session_init_persona(existing_session_id=None)
         persona._was_initially_unauthenticated = False
         persona._resume_after_auth = AsyncMock()
 
@@ -555,6 +622,7 @@ def _make_lazy_persona(persona_cls=None, subprocess_impl=None):
     """
 
     if persona_cls is None:
+
         class _LazyTestPersona(BaseAcpPersona):
             # Shadow the read-only BasePersona properties so the test can inject
             # them without running the real constructor.
@@ -575,12 +643,17 @@ def _make_lazy_persona(persona_cls=None, subprocess_impl=None):
     persona._emitted = set()
     persona.is_authed = AsyncMock(return_value=True)
     persona.event_logger = MagicMock()
+    persona.auth = MagicMock()
+    persona.auth.assert_auth = AsyncMock()
 
     async def _fake_subprocess():
         return "subprocess"
 
     async def _fake_client():
-        return "client"
+        # Client whose get_connection() is awaitable.
+        client = MagicMock()
+        client.get_connection = AsyncMock(return_value="connection")
+        return client
 
     async def _fake_session():
         return "session"
@@ -618,7 +691,7 @@ class TestPrepareLifecycle:
         assert persona._client_started() is True
         # The futures resolve to the stubbed startup results.
         assert await persona.get_agent_subprocess() == "subprocess"
-        assert await persona.get_client() == "client"
+        assert await persona.get_client() is not None
         assert await persona.get_session_response() == "session"
 
     async def test_prepare_is_idempotent(self):
@@ -643,7 +716,7 @@ class TestPrepareLifecycle:
 
     async def test_prepare_emits_engagement(self):
         """prepare() emits the 'tried' engagement funnel event."""
-        cls, persona = _make_lazy_persona()
+        _cls, persona = _make_lazy_persona()
 
         await persona.prepare()
 
@@ -690,7 +763,7 @@ class TestPrepareConcurrencyAndRetry:
             calls.append(1)
             return "subprocess"
 
-        cls, persona = _make_lazy_persona(subprocess_impl=counting_subprocess)
+        _cls, persona = _make_lazy_persona(subprocess_impl=counting_subprocess)
 
         await asyncio.gather(*[persona.prepare() for _ in range(5)])
         # Let the (single) subprocess task actually run.
@@ -735,7 +808,7 @@ class TestPrepareConcurrencyAndRetry:
                 raise RuntimeError("spawn boom")
             return "subprocess"
 
-        cls, persona = _make_lazy_persona(subprocess_impl=flaky_subprocess)
+        _cls, persona = _make_lazy_persona(subprocess_impl=flaky_subprocess)
 
         # prepare() awaits startup, so the spawn failure propagates out of it.
         with pytest.raises(RuntimeError, match="spawn boom"):
@@ -769,7 +842,7 @@ class TestPrepareConcurrencyAndRetry:
     async def test_engagement_re_emits_only_after_reset(self):
         """A successful prepare() emits engagement once even across retries of a
         failed startup (engagement is per-instance, emitted on first call)."""
-        cls, persona = _make_lazy_persona()
+        _cls, persona = _make_lazy_persona()
         await persona.prepare()
         await persona.prepare()
         ops = [
@@ -820,7 +893,7 @@ class TestFunnelEvents:
         assert "acp_requirements_met" in emitted
 
     async def test_login_and_success_emitted_on_successful_prepare(self):
-        cls, persona = _make_lazy_persona()
+        _cls, persona = _make_lazy_persona()
 
         await persona.prepare()
 
@@ -832,10 +905,10 @@ class TestFunnelEvents:
         assert "acp_success" in ops
 
     async def test_login_failure_and_no_success_when_unauthenticated(self):
-        cls, persona = _make_lazy_persona()
-        persona.is_authed = AsyncMock(return_value=False)
+        _cls, persona = _make_lazy_persona()
+        persona.auth.assert_auth = AsyncMock(side_effect=PersonaNotAuthenticated())
 
-        with pytest.raises(_NotAuthenticated):
+        with pytest.raises(PersonaNotAuthenticated):
             await persona.prepare()
 
         calls = [
@@ -850,67 +923,45 @@ class TestFunnelEvents:
         assert ("acp_success", "success") not in calls
 
 
-
-
-
-class TestOnUnauthenticated:
+class TestUnauthenticated:
     """
-    The `_on_unauthenticated()` seam `prepare()` calls when `is_authed()` is
-    False. The base default fast-fails (raise `_NotAuthenticated`); a persona
-    that waits for sign-in (e.g. Kiro) overrides it to prompt-and-return so
-    `prepare()` proceeds into its wait instead of ending. See the Kiro
-    auto-resume-after-login fix.
+    Auth is asserted in `prepare()` via `self.auth.assert_auth()` (after the
+    connection, before the session). When it raises `PersonaNotAuthenticated`,
+    `prepare()` stops without creating a session; the manager maps that to
+    `PreparationState.NOT_AUTHED` and prompts on the message path. The base
+    `handle_message_no_auth` records `_was_initially_unauthenticated` so reactive
+    agents resume on their next message.
     """
 
-    async def test_base_default_raises_not_authenticated(self):
-        """The base seam preserves the fast-fail contract."""
-        cls, persona = _make_lazy_persona()
+    async def test_prepare_raises_and_creates_no_session_when_unauthed(self):
+        _cls, persona = _make_lazy_persona()
+        persona.auth.assert_auth = AsyncMock(side_effect=PersonaNotAuthenticated())
 
-        with pytest.raises(_NotAuthenticated):
-            await persona._on_unauthenticated()
-
-    async def test_prepare_fast_fails_when_seam_raises(self):
-        """With the default seam, an unauthenticated prepare() raises and spawns
-        nothing (the fast-fail path used by non-waiting agents)."""
-        cls, persona = _make_lazy_persona()
-        persona.is_authed = AsyncMock(return_value=False)
-
-        with pytest.raises(_NotAuthenticated):
+        with pytest.raises(PersonaNotAuthenticated):
             await persona.prepare()
 
-        assert "_subprocess_future" not in cls.__dict__
-        assert persona._client_session_future is None
+        # assert_auth runs before the session is obtained, so prepare never
+        # reaches success (no acp_success emitted, session not awaited).
+        ops = [
+            c.kwargs.get("data", {}).get("operation")
+            for c in persona.event_logger.emit.call_args_list
+        ]
+        assert "acp_success" not in ops
 
-    async def test_prepare_proceeds_when_seam_does_not_raise(self):
-        """A persona overriding `_on_unauthenticated()` to return (not raise)
-        makes prepare() continue past the auth gate and start the
-        subprocess/client/session — even though `is_authed()` is False. This is
-        the mechanism behind Kiro's wait-for-login auto-resume: prepare() stays
-        alive and completes once the agent's own wait (before_agent_subprocess)
-        resolves, rather than ending on the first no-auth check.
-        """
-        called = {"seam": 0}
-
-        class _WaitingPersona(BaseAcpPersona):
-            event_loop = None
-            event_logger = None
-
-            @property
-            def defaults(self):
-                return MagicMock()
-
-            async def _on_unauthenticated(self) -> None:
-                # Show a prompt (elided here) and return without raising.
-                called["seam"] += 1
-
-        cls, persona = _make_lazy_persona(persona_cls=_WaitingPersona)
-        persona.is_authed = AsyncMock(return_value=False)
-
+    async def test_prepare_proceeds_when_authed(self):
+        cls, persona = _make_lazy_persona()
+        # assert_auth passes (default), so startup completes.
         await persona.prepare()
 
-        # The seam ran instead of raising, and startup proceeded.
-        assert called["seam"] == 1
         assert cls._subprocess_future is not None
         assert cls._client_future is not None
         assert persona._client_session_future is not None
-        assert await persona.get_agent_subprocess() == "subprocess"
+
+    async def test_handle_message_no_auth_sets_resume_flag_and_starts_poll(self):
+        _cls, persona = _make_lazy_persona()
+        persona._was_initially_unauthenticated = False
+
+        await BaseAcpPersona.handle_message_no_auth(persona, None)
+
+        assert persona._was_initially_unauthenticated is True
+        persona.auth.start_poll.assert_called_once_with()

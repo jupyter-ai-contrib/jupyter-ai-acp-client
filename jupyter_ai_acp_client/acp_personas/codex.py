@@ -7,11 +7,10 @@ from jupyterlab_chat.models import Message
 
 from ..base_acp_persona import BaseAcpPersona
 
-
 if shutil.which("codex-acp") is None:
     raise PersonaRequirementsUnmet(
         "This persona requires `codex-acp`, the ACP adapter for OpenAI Codex."
-        " Install it via `npm install -g @zed-industries/codex-acp`"
+        " Install it via `npm install -g @agentclientprotocol/codex-acp`"
         " then restart."
     )
 
@@ -25,9 +24,7 @@ class CodexAcpPersona(BaseAcpPersona):
     def defaults(self) -> PersonaDefaults:
         avatar_path = str(
             os.path.abspath(
-                os.path.join(
-                    os.path.dirname(__file__), "..", "static", "codex.svg"
-                )
+                os.path.join(os.path.dirname(__file__), "..", "static", "codex.svg")
             )
         )
 
@@ -46,10 +43,10 @@ class CodexAcpPersona(BaseAcpPersona):
                 raise
 
             self.log.info("[Codex] Authentication required: %s", error)
-            await self.handle_no_auth(message)
+            await self.handle_message_no_auth(message)
 
-    async def handle_no_auth(self, message: Message | None = None) -> None:
-        await super().handle_no_auth(message)
+    async def handle_message_no_auth(self, message: Message | None = None) -> None:
+        await super().handle_message_no_auth(message)
         self.send_message(
             "Codex isn't configured yet."
             "\n\n- Set `OPENAI_API_KEY` (or `CODEX_API_KEY`) before starting JupyterLab."

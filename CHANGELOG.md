@@ -2,6 +2,237 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 0.4.0
+
+([Full Changelog](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/compare/v0.3.1...3cc7158fdca9607f644bb0e0f5eae7983e61a31c))
+
+### Enhancements made
+
+- Add an option to hide ACP config options from the toolbar [#231](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/231) ([@jtpio](https://github.com/jtpio), [@brichet](https://github.com/brichet), [@jarrodmillman](https://github.com/jarrodmillman))
+- Show a notice when a response stops early [#228](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/228) ([@jtpio](https://github.com/jtpio), [@jarrodmillman](https://github.com/jarrodmillman))
+- Add Pi persona [#227](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/227) ([@jtpio](https://github.com/jtpio), [@jarrodmillman](https://github.com/jarrodmillman))
+
+### Bugs fixed
+
+- Small ACP client fixes [#226](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/226) ([@jtpio](https://github.com/jtpio), [@jarrodmillman](https://github.com/jarrodmillman))
+- Require agent-client-protocol 0.12.1 to keep session updates ordered [#222](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/222) ([@jtpio](https://github.com/jtpio), [@jarrodmillman](https://github.com/jarrodmillman))
+- Keep slash commands at the start of the prompt [#221](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/221) ([@jtpio](https://github.com/jtpio), [@jarrodmillman](https://github.com/jarrodmillman))
+- Exclude `PersonaNotAuthenticated` from `acp_server_init` failure [#220](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/220) ([@jtpio](https://github.com/jtpio), [@bhavana-nair](https://github.com/bhavana-nair), [@jarrodmillman](https://github.com/jarrodmillman))
+- Detect Claude auth errors by ACP error code, not message text [#215](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/215) ([@sarankumar1325](https://github.com/sarankumar1325), [@jarrodmillman](https://github.com/jarrodmillman), [@jtpio](https://github.com/jtpio))
+- Remove redundant `set_status` call on message creation [#209](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/209) ([@jtpio](https://github.com/jtpio), [@brichet](https://github.com/brichet))
+
+### Maintenance and upkeep improvements
+
+- Remove the dependency list from the README [#232](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/232) ([@jtpio](https://github.com/jtpio), [@jarrodmillman](https://github.com/jarrodmillman))
+- Use pre-commit [#230](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/230) ([@jarrodmillman](https://github.com/jarrodmillman), [@jtpio](https://github.com/jtpio))
+- Bump subpackage pins [#229](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/229) ([@jarrodmillman](https://github.com/jarrodmillman), [@jtpio](https://github.com/jtpio))
+- Ignore unknown ACP extension notifications [#225](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/225) ([@jtpio](https://github.com/jtpio), [@jarrodmillman](https://github.com/jarrodmillman))
+- Test context deferred past slash commands [#224](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/224) ([@jarrodmillman](https://github.com/jarrodmillman), [@jtpio](https://github.com/jtpio))
+- Drop Python 3.10 [#223](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/223) ([@jtpio](https://github.com/jtpio), [@jarrodmillman](https://github.com/jarrodmillman))
+- Align the README requirements with the code [#219](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/219) ([@jtpio](https://github.com/jtpio), [@jarrodmillman](https://github.com/jarrodmillman))
+- Update deprecated ACP adapter package names [#217](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/217) ([@jtpio](https://github.com/jtpio))
+- Support opencode v2 in OpenCode ACP persona [#216](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/216) ([@farukerdem34](https://github.com/farukerdem34), [@brichet](https://github.com/brichet))
+- Switch to jupyter-builder [#205](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/205) ([@jtpio](https://github.com/jtpio), [@brichet](https://github.com/brichet))
+- Reuse components from `jupyter-chat-components` [#95](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/95) ([@jtpio](https://github.com/jtpio), [@brichet](https://github.com/brichet))
+
+### Other merged PRs
+
+- Fix ACP persona auth polling [#211](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/211) ([@nightcityblade](https://github.com/nightcityblade), [@jarrodmillman](https://github.com/jarrodmillman))
+
+### Contributors to this release
+
+The following people contributed discussions, new ideas, code and documentation contributions, and review.
+See [our definition of contributors](https://github-activity.readthedocs.io/en/latest/use/#how-does-this-tool-define-contributions-in-the-reports).
+
+([GitHub contributors page for this release](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/graphs/contributors?from=2026-09-28&to=2026-12-10&type=c))
+
+@bhavana-nair ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Abhavana-nair+updated%3A2026-09-28..2026-12-10&type=Issues)) | @brichet ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Abrichet+updated%3A2026-09-28..2026-12-10&type=Issues)) | @farukerdem34 ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Afarukerdem34+updated%3A2026-09-28..2026-12-10&type=Issues)) | @jarrodmillman ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Ajarrodmillman+updated%3A2026-09-28..2026-12-10&type=Issues)) | @jtpio ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Ajtpio+updated%3A2026-09-28..2026-12-10&type=Issues)) | @nightcityblade ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Anightcityblade+updated%3A2026-09-28..2026-12-10&type=Issues)) | @sarankumar1325 ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Asarankumar1325+updated%3A2026-09-28..2026-12-10&type=Issues))
+
+<!-- <END NEW CHANGELOG ENTRY> -->
+
+## 0.4.0b0
+
+([Full Changelog](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/compare/v0.4.0a1...82132566befe4cb1f7cf9fe1850ed4e8c29a3db4))
+
+### Enhancements made
+
+- Show a notice when a response stops early [#228](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/228) ([@jtpio](https://github.com/jtpio), [@jarrodmillman](https://github.com/jarrodmillman))
+- Add Pi persona [#227](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/227) ([@jtpio](https://github.com/jtpio), [@jarrodmillman](https://github.com/jarrodmillman))
+
+### Bugs fixed
+
+- Small ACP client fixes [#226](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/226) ([@jtpio](https://github.com/jtpio), [@jarrodmillman](https://github.com/jarrodmillman))
+- Require agent-client-protocol 0.12.1 to keep session updates ordered [#222](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/222) ([@jtpio](https://github.com/jtpio), [@jarrodmillman](https://github.com/jarrodmillman))
+- Keep slash commands at the start of the prompt [#221](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/221) ([@jtpio](https://github.com/jtpio), [@jarrodmillman](https://github.com/jarrodmillman))
+- Exclude `PersonaNotAuthenticated` from `acp_server_init` failure [#220](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/220) ([@jtpio](https://github.com/jtpio), [@bhavana-nair](https://github.com/bhavana-nair), [@jarrodmillman](https://github.com/jarrodmillman))
+- Detect Claude auth errors by ACP error code, not message text [#215](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/215) ([@sarankumar1325](https://github.com/sarankumar1325), [@jarrodmillman](https://github.com/jarrodmillman), [@jtpio](https://github.com/jtpio))
+
+### Maintenance and upkeep improvements
+
+- Use pre-commit [#230](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/230) ([@jarrodmillman](https://github.com/jarrodmillman), [@jtpio](https://github.com/jtpio))
+- Bump subpackage pins [#229](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/229) ([@jarrodmillman](https://github.com/jarrodmillman), [@jtpio](https://github.com/jtpio))
+- Ignore unknown ACP extension notifications [#225](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/225) ([@jtpio](https://github.com/jtpio), [@jarrodmillman](https://github.com/jarrodmillman))
+- Test context deferred past slash commands [#224](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/224) ([@jarrodmillman](https://github.com/jarrodmillman), [@jtpio](https://github.com/jtpio))
+- Drop Python 3.10 [#223](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/223) ([@jtpio](https://github.com/jtpio), [@jarrodmillman](https://github.com/jarrodmillman))
+- Align the README requirements with the code [#219](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/219) ([@jtpio](https://github.com/jtpio), [@jarrodmillman](https://github.com/jarrodmillman))
+
+### Other merged PRs
+
+- Fix ACP persona auth polling [#211](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/211) ([@nightcityblade](https://github.com/nightcityblade), [@jarrodmillman](https://github.com/jarrodmillman))
+
+### Contributors to this release
+
+The following people contributed discussions, new ideas, code and documentation contributions, and review.
+See [our definition of contributors](https://github-activity.readthedocs.io/en/latest/use/#how-does-this-tool-define-contributions-in-the-reports).
+
+([GitHub contributors page for this release](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/graphs/contributors?from=2026-11-19&to=2026-12-09&type=c))
+
+@bhavana-nair ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Abhavana-nair+updated%3A2026-11-19..2026-12-09&type=Issues)) | @jarrodmillman ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Ajarrodmillman+updated%3A2026-11-19..2026-12-09&type=Issues)) | @jtpio ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Ajtpio+updated%3A2026-11-19..2026-12-09&type=Issues)) | @nightcityblade ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Anightcityblade+updated%3A2026-11-19..2026-12-09&type=Issues)) | @sarankumar1325 ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Asarankumar1325+updated%3A2026-11-19..2026-12-09&type=Issues))
+
+## 0.4.0a1
+
+([Full Changelog](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/compare/v0.4.0a0...f0b71a4449efe162aa455ce48107c5867af9da01))
+
+### Bugs fixed
+
+- Remove redundant `set_status` call on message creation [#209](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/209) ([@jtpio](https://github.com/jtpio), [@brichet](https://github.com/brichet))
+
+### Maintenance and upkeep improvements
+
+- Update deprecated ACP adapter package names [#217](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/217) ([@jtpio](https://github.com/jtpio))
+- Support opencode v2 in OpenCode ACP persona [#216](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/216) ([@farukerdem34](https://github.com/farukerdem34), [@brichet](https://github.com/brichet))
+- Switch to jupyter-builder [#205](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/205) ([@jtpio](https://github.com/jtpio), [@brichet](https://github.com/brichet))
+
+### Contributors to this release
+
+The following people contributed discussions, new ideas, code and documentation contributions, and review.
+See [our definition of contributors](https://github-activity.readthedocs.io/en/latest/use/#how-does-this-tool-define-contributions-in-the-reports).
+
+([GitHub contributors page for this release](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/graphs/contributors?from=2026-10-02&to=2026-11-19&type=c))
+
+@brichet ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Abrichet+updated%3A2026-10-02..2026-11-19&type=Issues)) | @farukerdem34 ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Afarukerdem34+updated%3A2026-10-02..2026-11-19&type=Issues)) | @jtpio ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Ajtpio+updated%3A2026-10-02..2026-11-19&type=Issues))
+
+## 0.4.0a0
+
+([Full Changelog](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/compare/v0.3.1...2e2c8147d73c1026f9c7d87ae84850d893a680db))
+
+### Maintenance and upkeep improvements
+
+- Reuse components from `jupyter-chat-components` [#95](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/95) ([@jtpio](https://github.com/jtpio), [@brichet](https://github.com/brichet))
+
+### Contributors to this release
+
+The following people contributed discussions, new ideas, code and documentation contributions, and review.
+See [our definition of contributors](https://github-activity.readthedocs.io/en/latest/use/#how-does-this-tool-define-contributions-in-the-reports).
+
+([GitHub contributors page for this release](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/graphs/contributors?from=2026-09-28&to=2026-10-02&type=c))
+
+@brichet ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Abrichet+updated%3A2026-09-28..2026-10-02&type=Issues)) | @jtpio ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Ajtpio+updated%3A2026-09-28..2026-10-02&type=Issues))
+
+## 0.3.1
+
+([Full Changelog](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/compare/v0.3.0...692d373c4cbcc05b6ff545f644527f097cb4cab5))
+
+### Enhancements made
+
+- Start auth resume poll in handle_message_no_auth [#202](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/202) ([@bhavana-nair](https://github.com/bhavana-nair), [@dlqqq](https://github.com/dlqqq))
+
+### Bugs fixed
+
+- Route ACP auth through PersonaAuthManager [#199](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/199) ([@bhavana-nair](https://github.com/bhavana-nair), [@dlqqq](https://github.com/dlqqq))
+
+### Contributors to this release
+
+The following people contributed discussions, new ideas, code and documentation contributions, and review.
+See [our definition of contributors](https://github-activity.readthedocs.io/en/latest/use/#how-does-this-tool-define-contributions-in-the-reports).
+
+([GitHub contributors page for this release](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/graphs/contributors?from=2026-09-03&to=2026-09-28&type=c))
+
+@bhavana-nair ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Abhavana-nair+updated%3A2026-09-03..2026-09-28&type=Issues)) | @dlqqq ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Adlqqq+updated%3A2026-09-03..2026-09-28&type=Issues))
+
+## 0.3.1a2
+
+([Full Changelog](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/compare/v0.3.1a1...692d373c4cbcc05b6ff545f644527f097cb4cab5))
+
+### Enhancements made
+
+- Start auth resume poll in handle_message_no_auth [#202](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/202) ([@bhavana-nair](https://github.com/bhavana-nair), [@dlqqq](https://github.com/dlqqq))
+
+### Contributors to this release
+
+The following people contributed discussions, new ideas, code and documentation contributions, and review.
+See [our definition of contributors](https://github-activity.readthedocs.io/en/latest/use/#how-does-this-tool-define-contributions-in-the-reports).
+
+([GitHub contributors page for this release](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/graphs/contributors?from=2026-09-25&to=2026-09-25&type=c))
+
+@bhavana-nair ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Abhavana-nair+updated%3A2026-09-25..2026-09-25&type=Issues)) | @dlqqq ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Adlqqq+updated%3A2026-09-25..2026-09-25&type=Issues))
+
+## 0.3.1a1
+
+([Full Changelog](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/compare/v0.3.1a0))
+
+### Contributors to this release
+
+The following people contributed discussions, new ideas, code and documentation contributions, and review.
+See [our definition of contributors](https://github-activity.readthedocs.io/en/latest/use/#how-does-this-tool-define-contributions-in-the-reports).
+
+([GitHub contributors page for this release](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/graphs/contributors?from=2026-09-25&to=2026-09-25&type=c))
+
+## 0.3.1a0
+
+([Full Changelog](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/compare/v0.3.0...b840fe1495d7275c4d86950969ee3d1607fa322c))
+
+### Bugs fixed
+
+- Route ACP auth through PersonaAuthManager [#199](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/199) ([@bhavana-nair](https://github.com/bhavana-nair), [@dlqqq](https://github.com/dlqqq))
+
+### Contributors to this release
+
+The following people contributed discussions, new ideas, code and documentation contributions, and review.
+See [our definition of contributors](https://github-activity.readthedocs.io/en/latest/use/#how-does-this-tool-define-contributions-in-the-reports).
+
+([GitHub contributors page for this release](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/graphs/contributors?from=2026-09-03&to=2026-09-25&type=c))
+
+@bhavana-nair ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Abhavana-nair+updated%3A2026-09-03..2026-09-25&type=Issues)) | @dlqqq ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Adlqqq+updated%3A2026-09-03..2026-09-25&type=Issues))
+
+## 0.3.0
+
+([Full Changelog](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/compare/v0.2.1...12eb81d601294b7c8e310dab0b93a75f4a8fd606))
+
+### Enhancements made
+
+- Stop agents from editing notebooks directly [#188](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/188) ([@bhavana-nair](https://github.com/bhavana-nair), [@dlqqq](https://github.com/dlqqq))
+- Spawn the ACP agent lazily via a prepare() lifecycle hook [#182](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/182) ([@bhavana-nair](https://github.com/bhavana-nair), [@dlqqq](https://github.com/dlqqq))
+- Decouple ACP client from YChat [#173](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/173) ([@bhavana-nair](https://github.com/bhavana-nair), [@dlqqq](https://github.com/dlqqq))
+
+### Bugs fixed
+
+- prepare() waits for login in instead of fast-failing [#187](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/187) ([@bhavana-nair](https://github.com/bhavana-nair), [@dlqqq](https://github.com/dlqqq))
+- Remove duplicate handle_uncaught_exception [#184](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/184) ([@bhavana-nair](https://github.com/bhavana-nair), [@dlqqq](https://github.com/dlqqq))
+
+### Maintenance and upkeep improvements
+
+- Prep official release [#194](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/194) ([@dlqqq](https://github.com/dlqqq))
+- Bump chat and persona-manager to latest [#190](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/190) ([@dlqqq](https://github.com/dlqqq))
+- Migrate to persona-manager set_status/clear_status API [#180](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/180) ([@dlqqq](https://github.com/dlqqq))
+- Add E2E test matrix [#178](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/178) ([@dlqqq](https://github.com/dlqqq))
+
+### Other merged PRs
+
+- Bump the npm-security-updates group across 1 directory with 3 updates [#179](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/179) ([@dlqqq](https://github.com/dlqqq))
+- Bump the npm-security-updates group across 1 directory with 21 updates [#176](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/176) ([@dlqqq](https://github.com/dlqqq))
+- Bump the npm-security-updates-ui-tests group across 1 directory with 6 updates [#175](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/175) ([@dlqqq](https://github.com/dlqqq))
+- Group Dependabot npm security updates into a single PR [#174](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/pull/174) ([@srdas](https://github.com/srdas))
+
+### Contributors to this release
+
+The following people contributed discussions, new ideas, code and documentation contributions, and review.
+See [our definition of contributors](https://github-activity.readthedocs.io/en/latest/use/#how-does-this-tool-define-contributions-in-the-reports).
+
+([GitHub contributors page for this release](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/graphs/contributors?from=2026-07-27&to=2026-09-03&type=c))
+
+@bhavana-nair ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Abhavana-nair+updated%3A2026-07-27..2026-09-03&type=Issues)) | @dlqqq ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Adlqqq+updated%3A2026-07-27..2026-09-03&type=Issues)) | @srdas ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Asrdas+updated%3A2026-07-27..2026-09-03&type=Issues))
+
 ## 0.3.0rc1
 
 ([Full Changelog](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/compare/v0.3.0rc0...006b0997726bdde61bb8d3ab0cc8925b5dbd10a3))
@@ -18,8 +249,6 @@ See [our definition of contributors](https://github-activity.readthedocs.io/en/l
 ([GitHub contributors page for this release](https://github.com/jupyter-ai-contrib/jupyter-ai-acp-client/graphs/contributors?from=2026-08-28&to=2026-08-28&type=c))
 
 @bhavana-nair ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Abhavana-nair+updated%3A2026-08-28..2026-08-28&type=Issues)) | @dlqqq ([activity](https://github.com/search?q=repo%3Ajupyter-ai-contrib%2Fjupyter-ai-acp-client+involves%3Adlqqq+updated%3A2026-08-28..2026-08-28&type=Issues))
-
-<!-- <END NEW CHANGELOG ENTRY> -->
 
 ## 0.3.0rc0
 

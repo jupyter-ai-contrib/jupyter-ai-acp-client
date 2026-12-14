@@ -7,7 +7,6 @@ requests using asyncio Futures, keyed by (session_id, tool_call_id).
 
 import asyncio
 from dataclasses import dataclass, field
-from typing import Optional
 
 from acp.schema import PermissionOption
 
@@ -15,6 +14,7 @@ from acp.schema import PermissionOption
 @dataclass
 class PendingRequest:
     """A pending permission request with its Future and agent-provided options."""
+
     future: asyncio.Future[str]
     options: list[PermissionOption] = field(default_factory=list)
 
@@ -72,14 +72,13 @@ class PermissionManager:
             if not session_keys:
                 del self._session_index[session_id]
 
-
     def cancel_all_pending(self, session_id: str) -> int:
         """
         Auto-cancel all pending permission requests for a session.
         """
-        #keys belonging to specific session
+        # keys belonging to specific session
         keys = self._session_index.pop(session_id, set())
-        rejected = 0 
+        rejected = 0
         for key in keys:
             req = self._pending.pop(key, None)
             if req is not None and not req.future.done():

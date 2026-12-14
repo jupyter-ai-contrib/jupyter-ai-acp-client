@@ -14,8 +14,10 @@ _mock_run.returncode = 0
 _mock_run.stdout = "goose 1.28.0"
 _mock_run.stderr = ""
 
-with patch("shutil.which", return_value="/usr/bin/goose"), \
-     patch("subprocess.run", return_value=_mock_run):
+with (
+    patch("shutil.which", return_value="/usr/bin/goose"),
+    patch("subprocess.run", return_value=_mock_run),
+):
     from jupyter_ai_acp_client.acp_personas.goose import (
         _check_goose,
         _is_setup_error,
@@ -27,17 +29,25 @@ class TestIsSetupError:
 
     def test_provider_not_configured(self):
         """server.rs line 870: init_provider fails."""
-        error = RequestError(-32603, "Internal error", "Failed to set provider: Configuration value not found: GOOSE_PROVIDER")
+        error = RequestError(
+            -32603,
+            "Internal error",
+            "Failed to set provider: Configuration value not found: GOOSE_PROVIDER",
+        )
         assert _is_setup_error(error) is True
 
     def test_session_creation_failed(self):
         """server.rs line 855: session_manager.create_session fails."""
-        error = RequestError(-32603, "Internal error", "Failed to create session: database error")
+        error = RequestError(
+            -32603, "Internal error", "Failed to create session: database error"
+        )
         assert _is_setup_error(error) is True
 
     def test_agent_creation_failed(self):
         """server.rs line 864: create_agent_for_session fails."""
-        error = RequestError(-32603, "Internal error", "Failed to create agent: DeveloperClient error")
+        error = RequestError(
+            -32603, "Internal error", "Failed to create agent: DeveloperClient error"
+        )
         assert _is_setup_error(error) is True
 
     def test_no_data_framework_error(self):
@@ -47,12 +57,16 @@ class TestIsSetupError:
 
     def test_prompt_reply_error_not_caught(self):
         """server.rs line 1104: agent.reply() failure is NOT a setup error."""
-        error = RequestError(-32603, "Internal error", "Error getting agent reply: timeout")
+        error = RequestError(
+            -32603, "Internal error", "Error getting agent reply: timeout"
+        )
         assert _is_setup_error(error) is False
 
     def test_stream_error_not_caught(self):
         """server.rs line 1136: stream error is NOT a setup error."""
-        error = RequestError(-32603, "Internal error", "Error in agent response stream: broken pipe")
+        error = RequestError(
+            -32603, "Internal error", "Error in agent response stream: broken pipe"
+        )
         assert _is_setup_error(error) is False
 
     def test_auth_required_forward_compat(self):
@@ -90,28 +104,38 @@ class TestCheckGoose:
     """Tests for _check_goose() version guard."""
 
     def test_not_installed(self):
-        with patch("shutil.which", return_value=None):
-            with pytest.raises(PersonaRequirementsUnmet, match="requires the Goose CLI"):
-                _check_goose()
+        with (
+            patch("shutil.which", return_value=None),
+            pytest.raises(PersonaRequirementsUnmet, match="requires the Goose CLI"),
+        ):
+            _check_goose()
 
     def test_valid_version(self):
-        with patch("shutil.which", return_value="/usr/bin/goose"), \
-             patch("subprocess.run", return_value=_mock_result("goose 1.28.0")):
+        with (
+            patch("shutil.which", return_value="/usr/bin/goose"),
+            patch("subprocess.run", return_value=_mock_result("goose 1.28.0")),
+        ):
             _check_goose()  # should not raise
 
     def test_old_version(self):
-        with patch("shutil.which", return_value="/usr/bin/goose"), \
-             patch("subprocess.run", return_value=_mock_result("goose 1.7.0")):
-            with pytest.raises(PersonaRequirementsUnmet, match=">=1.8.0"):
-                _check_goose()
+        with (
+            patch("shutil.which", return_value="/usr/bin/goose"),
+            patch("subprocess.run", return_value=_mock_result("goose 1.7.0")),
+            pytest.raises(PersonaRequirementsUnmet, match=">=1.8.0"),
+        ):
+            _check_goose()
 
     def test_exact_minimum_version(self):
-        with patch("shutil.which", return_value="/usr/bin/goose"), \
-             patch("subprocess.run", return_value=_mock_result("goose 1.8.0")):
+        with (
+            patch("shutil.which", return_value="/usr/bin/goose"),
+            patch("subprocess.run", return_value=_mock_result("goose 1.8.0")),
+        ):
             _check_goose()  # should not raise
 
     def test_major_version_2_rejected(self):
-        with patch("shutil.which", return_value="/usr/bin/goose"), \
-             patch("subprocess.run", return_value=_mock_result("goose 2.0.0")):
-            with pytest.raises(PersonaRequirementsUnmet, match=">=1.8.0,<2"):
-                _check_goose()
+        with (
+            patch("shutil.which", return_value="/usr/bin/goose"),
+            patch("subprocess.run", return_value=_mock_result("goose 2.0.0")),
+            pytest.raises(PersonaRequirementsUnmet, match=">=1.8.0,<2"),
+        ):
+            _check_goose()

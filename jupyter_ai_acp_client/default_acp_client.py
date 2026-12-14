@@ -1,10 +1,14 @@
 import asyncio
 import logging
+from collections.abc import Awaitable
 from pathlib import Path
-from typing import Any, Awaitable
 from time import time
+from typing import Any
 
 log = logging.getLogger(__name__)
+
+import traceback as tb_mod
+from asyncio.subprocess import Process
 
 from acp import (
     PROTOCOL_VERSION,
@@ -18,18 +22,20 @@ from acp.schema import (
     AgentMessageChunk,
     AgentPlanUpdate,
     AgentThoughtChunk,
+    AllowedOutcome,
     AudioContentBlock,
     AvailableCommandsUpdate,
     ClientCapabilities,
     ConfigOptionUpdate,
     CreateTerminalResponse,
     CurrentModeUpdate,
+    DeniedOutcome,
     EmbeddedResourceContentBlock,
     EnvVariable,
     FileSystemCapabilities,
     ImageContentBlock,
-    InitializeResponse,
     Implementation,
+    InitializeResponse,
     KillTerminalResponse,
     LoadSessionResponse,
     NewSessionResponse,
@@ -48,22 +54,35 @@ from acp.schema import (
     UserMessageChunk,
     WaitForTerminalExitResponse,
     WriteTextFileResponse,
-    McpServerStdio as AcpMcpServerStdio,
-    HttpMcpServer as AcpMcpServerHttp,
-    AllowedOutcome,
-    DeniedOutcome
 )
+from acp.schema import HttpMcpServer as AcpMcpServerHttp
+from acp.schema import McpServerStdio as AcpMcpServerStdio
 from jupyter_ai_persona_manager import BasePersona, CommandOption, McpServerStdio
 from jupyterlab_chat.models import Message
 from jupyterlab_chat.utils import find_mentions
-from asyncio.subprocess import Process
 
+from . import __version__
+from .permission_manager import PermissionManager
 from .terminal_manager import TerminalManager
 from .tool_call_manager import ToolCallManager
-from .tool_call_renderer import ensure_serializable, extract_diffs, extract_diffs_from_raw_input
-from .permission_manager import PermissionManager
+from .tool_call_renderer import (
+    ensure_serializable,
+    extract_diffs,
+    extract_diffs_from_raw_input,
+)
 
-import traceback as tb_mod
+# Shown in the chat when a turn ends before the agent completes its answer.
+STOP_REASON_NOTICES: dict[str, str] = {
+    "max_tokens": (
+        "*The response stopped because it reached the maximum number of tokens.*"
+    ),
+    "max_turn_requests": (
+        "*The response stopped because the agent reached the maximum number "
+        "of model requests in one turn.*"
+    ),
+    "refusal": "*The agent refused to continue with this request.*",
+}
+
 
 class JaiAcpClient(Client):
     """
@@ -87,11 +106,11 @@ class JaiAcpClient(Client):
     """
 
     def __init__(
-            self,
-            *args,
-            agent_subprocess: Awaitable[Process],
-            event_loop: asyncio.AbstractEventLoop,
-            **kwargs,
+        self,
+        *args,
+        agent_subprocess: Awaitable[Process],
+        event_loop: asyncio.AbstractEventLoop,
+        **kwargs,
     ):
         """
         :param agent_subprocess: The ACP agent subprocess
@@ -101,9 +120,7 @@ class JaiAcpClient(Client):
         """
         self.agent_subprocess = agent_subprocess
         # Each client instance needs its own connection to its own subprocess
-        self._connection_future = event_loop.create_task(
-            self._init_connection()
-        )
+        self._connection_future = event_loop.create_task(self._init_connection())
         self.event_loop = event_loop
         # Each client instance maintains its own session mappings
         self._personas_by_session = {}
@@ -115,7 +132,6 @@ class JaiAcpClient(Client):
         super().__init__(*args, **kwargs)
         self._cancel_requested: dict[str, bool] = {}
 
-
     async def _init_connection(self) -> tuple[ClientSideConnection, InitializeResponse]:
         proc = self.agent_subprocess
         conn = connect_to_agent(self, proc.stdin, proc.stdout)
@@ -125,7 +141,9 @@ class JaiAcpClient(Client):
                 fs=FileSystemCapabilities(read_text_file=True, write_text_file=True),
                 terminal=True,
             ),
-            client_info=Implementation(name="Jupyter AI", title="Jupyter AI ACP Client", version="0.1.0"),
+            client_info=Implementation(
+                name="Jupyter AI", title="Jupyter AI ACP Client", version=__version__
+            ),
         )
         return conn, init_response
 
@@ -143,7 +161,9 @@ class JaiAcpClient(Client):
         # See: https://github.com/agentclientprotocol/python-sdk/pull/78
         return init_response.agent_capabilities
 
-    async def _get_mcp_servers(self, persona: BasePersona) -> list[AcpMcpServerStdio | AcpMcpServerHttp]:
+    async def _get_mcp_servers(
+        self, persona: BasePersona
+    ) -> list[AcpMcpServerStdio | AcpMcpServerHttp]:
         agent_capabilities = await self.get_agent_capabilities()
 
         # Parse stdio and HTTP MCP servers from `.jupyter/mcp_settings.json` and
@@ -173,7 +193,9 @@ class JaiAcpClient(Client):
         """
         conn = await self.get_connection()
         mcp_servers = await self._get_mcp_servers(persona)
-        session = await conn.new_session(cwd=persona.get_chat_dir(), mcp_servers=mcp_servers)
+        session = await conn.new_session(
+            cwd=persona.get_chat_dir(), mcp_servers=mcp_servers
+        )
         self._personas_by_session[session.session_id] = persona
         return session
 
@@ -201,7 +223,9 @@ class JaiAcpClient(Client):
         task = self._loading_sessions.get(session_id)
         return task is not None and not task.done()
 
-    async def load_session(self, persona: BasePersona, session_id: str) -> LoadSessionResponse:
+    async def load_session(
+        self, persona: BasePersona, session_id: str
+    ) -> LoadSessionResponse:
         """
         Load an existing ACP agent session through this client scoped to a
         `BasePersona` instance. Sends a `session/load` JSON-RPC message to the
@@ -226,14 +250,18 @@ class JaiAcpClient(Client):
             self._loading_sessions.pop(session_id, None)
             raise
 
-    async def _load_session_rpc(self, persona: BasePersona, session_id: str) -> LoadSessionResponse:
+    async def _load_session_rpc(
+        self, persona: BasePersona, session_id: str
+    ) -> LoadSessionResponse:
         """
         Performs the actual `session/load` RPC call. Never call this method
         directly, call `load_session()` instead.
         """
         conn = await self.get_connection()
         mcp_servers = await self._get_mcp_servers(persona)
-        response = await conn.load_session(cwd=persona.get_chat_dir(), session_id=session_id, mcp_servers=mcp_servers)
+        response = await conn.load_session(
+            cwd=persona.get_chat_dir(), session_id=session_id, mcp_servers=mcp_servers
+        )
         self._personas_by_session[session_id] = persona
         return response
 
@@ -311,7 +339,9 @@ class JaiAcpClient(Client):
                         content_blocks.append(
                             ResourceContentBlock(
                                 uri=uri,
-                                name=Path(att_value).name if att_value else "<attachment>",
+                                name=Path(att_value).name
+                                if att_value
+                                else "<attachment>",
                                 type="resource_link",
                                 mime_type=mime_type,
                             )
@@ -334,7 +364,9 @@ class JaiAcpClient(Client):
                     return response
 
                 # Trigger find_mentions on all messages created this turn
-                for message_id in self._tool_call_manager.get_all_message_ids(session_id):
+                for message_id in self._tool_call_manager.get_all_message_ids(
+                    session_id
+                ):
                     msg = persona.chat.get_message(message_id)
                     if msg:
                         persona.chat.update_message(
@@ -342,16 +374,26 @@ class JaiAcpClient(Client):
                             trigger_actions=[find_mentions],
                         )
 
-                persona.log.info(f"prompt_and_reply: completed for session {session_id}")
+                notice = STOP_REASON_NOTICES.get(response.stop_reason)
+                if notice:
+                    persona.send_message(notice)
+
+                persona.log.info(
+                    f"prompt_and_reply: completed for session {session_id}"
+                )
                 return response
             except Exception:
-                persona.log.exception(f"prompt_and_reply: failed for session {session_id}")
+                persona.log.exception(
+                    f"prompt_and_reply: failed for session {session_id}"
+                )
                 raise
             finally:
                 # Clear the status indicator
                 persona.clear_status()
 
-    def _handle_agent_message_chunk(self, session_id: str, update: AgentMessageChunk) -> None:
+    def _handle_agent_message_chunk(
+        self, session_id: str, update: AgentMessageChunk
+    ) -> None:
         """Handle an AgentMessageChunk event by appending text to the message."""
         content = update.content
         text: str
@@ -371,7 +413,9 @@ class JaiAcpClient(Client):
         persona = self._personas_by_session.get(session_id)
         if persona is None:
             return
-        message_id = self._tool_call_manager.get_or_create_text_message(session_id, persona)
+        message_id = self._tool_call_manager.get_or_create_text_message(
+            session_id, persona
+        )
         persona.log.info(f"agent_message_chunk: {len(text)} chars")
 
         msg = Message(
@@ -409,22 +453,28 @@ class JaiAcpClient(Client):
 
         persona = self._personas_by_session.get(session_id)
         if persona:
-            persona.log.info(f"session_update: {type(update).__name__} for session {session_id}")
+            persona.log.info(
+                f"session_update: {type(update).__name__} for session {session_id}"
+            )
 
         if isinstance(update, AvailableCommandsUpdate):
             if not update.available_commands:
                 return
-            if persona and hasattr(persona, 'acp_slash_commands'):
+            if persona and hasattr(persona, "acp_slash_commands"):
                 persona.acp_slash_commands = update.available_commands
             # Also advertise the commands over the awareness channel.
             if persona is not None:
-                persona.report_slash_commands([
-                    CommandOption(
-                        name=cmd.name if cmd.name.startswith("/") else "/" + cmd.name,
-                        description=cmd.description,
-                    )
-                    for cmd in update.available_commands
-                ])
+                persona.report_slash_commands(
+                    [
+                        CommandOption(
+                            name=cmd.name
+                            if cmd.name.startswith("/")
+                            else "/" + cmd.name,
+                            description=cmd.description,
+                        )
+                        for cmd in update.available_commands
+                    ]
+                )
             return
 
         # Keep the persona's mode/config state in sync when the agent changes it
@@ -492,7 +542,9 @@ class JaiAcpClient(Client):
         """Returns whether this client manages the given session."""
         return session_id in self._personas_by_session
 
-    def resolve_permission(self, session_id: str, tool_call_id: str, option_id: str) -> bool:
+    def resolve_permission(
+        self, session_id: str, tool_call_id: str, option_id: str
+    ) -> bool:
         """
         Called by the REST endpoint when the user clicks a permission button.
         Delegates to PermissionManager to resolve the pending Future.
@@ -504,7 +556,11 @@ class JaiAcpClient(Client):
         return list(self._personas_by_session.keys())
 
     async def request_permission(
-        self, options: list[PermissionOption], session_id: str, tool_call: ToolCall, **kwargs: Any
+        self,
+        options: list[PermissionOption],
+        session_id: str,
+        tool_call: ToolCall,
+        **kwargs: Any,
     ) -> RequestPermissionResponse:
         """
         Handles `session/request_permission` requests from the ACP agent.
@@ -536,16 +592,23 @@ class JaiAcpClient(Client):
 
             # Set the permission options + pending status on the tool call state,
             # then flush to Yjs so the frontend renders the buttons.
-            tc = self._tool_call_manager.get_tool_call(session_id, tool_call.tool_call_id)
+            tc = self._tool_call_manager.get_tool_call(
+                session_id, tool_call.tool_call_id
+            )
             if tc is None:
                 # Agent sent request_permission without a prior tool_call start —
                 # ACP allows this, so create the tool call state now.
                 self._tool_call_manager.handle_start(
                     session_id,
-                    ToolCallStart(session_update="tool_call", **tool_call.model_dump(exclude_none=True)),
+                    ToolCallStart(
+                        session_update="tool_call",
+                        **tool_call.model_dump(exclude_none=True),
+                    ),
                     persona,
                 )
-                tc = self._tool_call_manager.get_tool_call(session_id, tool_call.tool_call_id)
+                tc = self._tool_call_manager.get_tool_call(
+                    session_id, tool_call.tool_call_id
+                )
             tc.permission_options = permission_options
             tc.permission_status = "pending"
             tc.session_id = session_id
@@ -566,24 +629,30 @@ class JaiAcpClient(Client):
             if diffs:
                 tc.diffs = diffs
 
-            self._tool_call_manager.flush_tool_call(session_id, tool_call.tool_call_id, persona)
+            self._tool_call_manager.flush_tool_call(
+                session_id, tool_call.tool_call_id, persona
+            )
 
             # Suspend until the user clicks a permission button
             selected_option_id = await future
 
             if selected_option_id is None:
                 tc.permission_status = "resolved"
-                self._tool_call_manager.flush_tool_call(session_id, tool_call.tool_call_id, persona)
+                self._tool_call_manager.flush_tool_call(
+                    session_id, tool_call.tool_call_id, persona
+                )
                 return RequestPermissionResponse(
                     outcome=DeniedOutcome(outcome="cancelled")
                 )
 
             tc.permission_status = "resolved"
             tc.selected_option_id = selected_option_id
-            self._tool_call_manager.flush_tool_call(session_id, tool_call.tool_call_id, persona)
+            self._tool_call_manager.flush_tool_call(
+                session_id, tool_call.tool_call_id, persona
+            )
 
             return RequestPermissionResponse(
-                outcome=AllowedOutcome(option_id=selected_option_id, outcome='selected')
+                outcome=AllowedOutcome(option_id=selected_option_id, outcome="selected")
             )
         except Exception as e:
             persona.log.error(f"request_permission FAILED: {e}\n{tb_mod.format_exc()}")
@@ -618,14 +687,21 @@ class JaiAcpClient(Client):
             file_path.parent.mkdir(parents=True, exist_ok=True)
             await asyncio.to_thread(file_path.write_text, content, encoding="utf-8")
         except PermissionError as e:
-            raise RequestError.internal_error({"path": path, "error": f"Permission denied: {e}"})
+            raise RequestError.internal_error(
+                {"path": path, "error": f"Permission denied: {e}"}
+            )
         except OSError as e:
             raise RequestError.internal_error({"path": path, "error": str(e)})
 
         return WriteTextFileResponse()
 
     async def read_text_file(
-        self, path: str, session_id: str, limit: int | None = None, line: int | None = None, **kwargs: Any
+        self,
+        path: str,
+        session_id: str,
+        limit: int | None = None,
+        line: int | None = None,
+        **kwargs: Any,
     ) -> ReadTextFileResponse:
         # Validate path parameter
         if not path or not path.strip():
@@ -652,7 +728,9 @@ class JaiAcpClient(Client):
         try:
             text = await asyncio.to_thread(file_path.read_text, encoding="utf-8")
         except PermissionError as e:
-            raise RequestError.internal_error({"path": path, "error": f"Permission denied: {e}"})
+            raise RequestError.internal_error(
+                {"path": path, "error": f"Permission denied: {e}"}
+            )
         except OSError as e:
             raise RequestError.internal_error({"path": path, "error": str(e)})
 
@@ -744,16 +822,22 @@ class JaiAcpClient(Client):
                 session_id,
                 exc_info=True,
             )
+        self._permission_manager.cancel_all_pending(session_id)
         self._tool_call_manager.cleanup(session_id)
         self._personas_by_session.pop(session_id, None)
         self._prompt_locks_by_session.pop(session_id, None)
         self._loading_sessions.pop(session_id, None)
+        self._cancel_requested.pop(session_id, None)
 
     async def ext_method(self, method: str, params: dict) -> dict:
         raise RequestError.method_not_found(method)
 
     async def ext_notification(self, method: str, params: dict) -> None:
-        raise RequestError.method_not_found(method)
+        """
+        Ignore extension notifications this client does not know. ACP asks
+        implementations to ignore them, and an error here only logs a traceback.
+        """
+        log.debug("Ignoring unknown ACP extension notification '%s'.", method)
 
     async def stop_streaming(self, session_id: str) -> None:
         """Cancel an in-progress prompt for the given session."""
@@ -770,13 +854,17 @@ class JaiAcpClient(Client):
             conn = await self.get_connection()
             await conn.cancel(session_id)
         except Exception:
-            persona.log.warning(f"stop_streaming: failed to send cancel for session {session_id}")
+            persona.log.warning(
+                f"stop_streaming: failed to send cancel for session {session_id}"
+            )
 
         # Finalize all messages created this turn
         for message_id in self._tool_call_manager.get_all_message_ids(session_id):
             msg = persona.chat.get_message(message_id)
             if msg:
-                persona.chat.update_message(msg, append=False, trigger_actions=[find_mentions])
+                persona.chat.update_message(
+                    msg, append=False, trigger_actions=[find_mentions]
+                )
 
         # Reset status
         persona.clear_status()
