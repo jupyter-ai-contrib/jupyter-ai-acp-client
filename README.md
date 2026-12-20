@@ -56,7 +56,7 @@ class ClaudeAcpPersona(BaseAcpPersona):
         )
 ```
 
-Currently, this package provides 9 personas:
+Currently, this package provides 10 personas:
 
 - `@Claude`
   - requires `claude-agent-acp`, installed via `npm install -g @agentclientprotocol/claude-agent-acp`
@@ -81,6 +81,9 @@ Currently, this package provides 9 personas:
   - requires the `pi` CLI (>= 1.0.0) and its ACP adapter `pi-acp` (>= 0.0.29), installed via `npm install -g @earendil-works/pi-coding-agent pi-acp`
   - auth via `/login` in `pi`, or a provider API key such as `ANTHROPIC_API_KEY`
   - `pi-acp` does not pass MCP servers to Pi: run `pi mcp add jupyter -- jupyter-server-mcp-proxy` to give Pi the Jupyter notebook tools
+- `@Rovo`
+  - requires the standalone [Rovo CLI](https://community.atlassian.com/forums/discussion/3315222/introducing-rovo-cli-beta) on the Jupyter server's PATH with `acp` listed in `rovo --help`
+  - run `rovo` in a terminal to sign in before starting JupyterLab. The persona runs `rovo acp` directly.
 
 ## Install
 
@@ -122,7 +125,7 @@ c.ClaudeAcpPersona.hidden_config_options.extend(["fast"])
 `BaseAcpPersona` applies to all ACP personas. To change one agent only, use its
 persona class: `ClaudeAcpPersona`, `CodexAcpPersona`, `CopilotAcpPersona`,
 `GooseAcpPersona`, `KiloAcpPersona`, `KiroAcpPersona`, `MistralVibeAcpPersona`,
-`OpenCodeAcpPersona`, or `PiAcpPersona`. A custom persona that extends
+`OpenCodeAcpPersona`, `PiAcpPersona`, or `RovoAcpPersona`. A custom persona that extends
 `BaseAcpPersona` accepts the setting under its own class name.
 
 Each entry is a category or an option ID:
