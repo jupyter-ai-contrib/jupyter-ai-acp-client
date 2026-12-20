@@ -109,6 +109,7 @@ copilot-acp = "jupyter_ai_acp_client.acp_personas.copilot:CopilotAcpPersona"
 goose-acp = "jupyter_ai_acp_client.acp_personas.goose:GooseAcpPersona"
 kilo-acp = "jupyter_ai_acp_client.acp_personas.kilo:KiloAcpPersona"
 pi-acp = "jupyter_ai_acp_client.acp_personas.pi:PiAcpPersona"
+rovo-acp = "jupyter_ai_acp_client.acp_personas.rovo:RovoAcpPersona"
 
 [tool.ruff.lint]
 ignore = [
