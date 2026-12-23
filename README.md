@@ -184,7 +184,29 @@ jupyter labextension list
 
 ## Contributing
 
+### Shared development environment (recommended)
+
+For local development, we recommend using the
+[Jupyter AI developer repository](https://github.com/jupyter-ai-contrib/jupyter-ai-devrepo).
+It provides a shared environment with editable installations of the Jupyter AI
+subpackages, including this ACP client and the persona manager. This is
+especially useful when changes span multiple packages or need to be tested
+together.
+
+Follow the devrepo's [Getting started instructions](https://github.com/jupyter-ai-contrib/jupyter-ai-devrepo#getting-started)
+to install the prerequisites and initialize the environment. Once set up:
+
+- Run `just start` from the devrepo to launch JupyterLab.
+- From the `jupyter-ai-acp-client/` submodule, run `just build` after frontend changes.
+- Restart the JupyterLab server after backend changes.
+- From the same submodule, run `just lint` and `just pytest` before opening a PR.
+
+See the devrepo's [development guide](https://github.com/jupyter-ai-contrib/jupyter-ai-devrepo#development-guide)
+for more details about the shared workflow.
+
 ### Development install
+
+To develop this package in isolation instead, follow the standalone steps below.
 
 Note: You will need NodeJS to build the extension package.
 
